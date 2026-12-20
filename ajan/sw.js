@@ -1,7 +1,9 @@
 // DEBLOKE Ajan : app la louvri menm san entènèt.
 // Paj yo : entènèt an premye, sinon kopi ki sou telefòn nan. Demann Supabase yo PA janm kache isit la.
 // Kare kat OpenStreetMap yo : kopi sou telefòn nan an premye (zòn ajan an deja gade yo parèt san entènèt).
-var CACHE = "debloke-ajan-v19";
+// /app/ = pwodiksyon, /ajan/ = tès : kach separe pou yo pa efase youn lòt
+var PFX = self.location.pathname.indexOf("/app/") >= 0 ? "debloke-app-" : "debloke-ajan-";
+var CACHE = PFX + "v20";
 var FONTS = "debloke-font-v1";
 var TILES = "debloke-kat-v1";
 var FILES = ["./", "index.html", "i18n.js", "manifest.json", "../icon-192.png", "../icon-512.png",
@@ -12,7 +14,7 @@ self.addEventListener("install", function (e) {
 });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k.indexOf("debloke-ajan-") === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf(PFX) === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }));
   self.clients.claim();
 });

@@ -430,11 +430,17 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.0 · 07/11/2026";
+const APP_VERSION = "3.1 · 20/12/2026";
+// Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
+const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
-  url: "https://riutfmqffpffniutbhue.supabase.co",
-  key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJpdXRmbXFmZnBmZm5pdXRiaHVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3NzYwMjMsImV4cCI6MjEwOTM1MjAyM30.esDd_orfWwlGtRCDz4DDKH9Pwnz6R7mVHWilqNVkn74",
-  test: true,
+  ...(ENV === "prod"
+    ? { url: "https://fdsuyqbscrnityotpmbc.supabase.co",
+        key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZkc3V5cWJzY3JuaXR5b3RwbWJjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4NTQ0OTIsImV4cCI6MjEwMzQzMDQ5Mn0.wgreFjDyFxVkoq9m5K8Sndr7CQCGA2SbmLIgOW1OYAQ",
+        test: false }
+    : { url: "https://riutfmqffpffniutbhue.supabase.co",
+        key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJpdXRmbXFmZnBmZm5pdXRiaHVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3NzYwMjMsImV4cCI6MjEwOTM1MjAyM30.esDd_orfWwlGtRCDz4DDKH9Pwnz6R7mVHWilqNVkn74",
+        test: true }),
   domen: "ajan.debloke.invalid",
   bucket: "debloke-photos",
   frais: [100,150,250,350,500,750,1000,1250],
@@ -459,7 +465,7 @@ function toast(msg, err){ const t = $("#toast"); t.textContent = msg; t.classNam
 const DB = {
   _db: null,
   open(){ return this._db || (this._db = new Promise((ok, ko) => {
-    const r = indexedDB.open("debloke-ajan", 1);
+    const r = indexedDB.open(ENV === "prod" ? "debloke-app" : "debloke-ajan", 1);
     r.onupgradeneeded = () => { const d = r.result;
       d.createObjectStore("kv"); d.createObjectStore("outbox", { keyPath: "seq", autoIncrement: true }); d.createObjectStore("photos"); };
     r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
