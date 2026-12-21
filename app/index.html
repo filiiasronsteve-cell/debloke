@@ -540,7 +540,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.1 · 21/12/2026";
+const APP_VERSION = "4.2 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1143,7 +1143,12 @@ function tabloCalc(ag){
       objJodi, proj, bezwen: Math.max(0, objK - nouvo.length), jRete }
   ];
   o.forEach(x => { if (!x.eta) x.eta = x.ok ? "vet" : "wouj"; });
-  return { o, freRet, kapRet, open, jPase, jTot, mwa1, kolekte: sm("Paiement frais") + sm("Pénalité") + sm("Restitution du fonds"), deb: sm("Déblocage du fonds"),
+  // Lis nouvo kliyan mwa a (konte = premye deblokaj resevwa)
+  const deb1 = c => { const ids = new Set(cyclesOfClient(c.id).map(y => y.id)); let d = "";
+    S.tx.forEach(t => { if (t.type === "Déblocage du fonds" && ids.has(t.cycle_id) && !ann.has(t.id) && (!d || t.date_operation < d)) d = t.date_operation; }); return d; };
+  const kliMwa = S.clients.filter(c => mine(c) && nouvoMwa(c)).map(c => ({ c, konte: deblokeKliyan(c), deb1: deb1(c) }))
+    .sort((a, b) => (b.konte - a.konte) || String(a.c.date_inscription).localeCompare(String(b.c.date_inscription)));
+  return { o, freRet, kapRet, kliMwa, open, jPase, jTot, mwa1, kolekte: sm("Paiement frais") + sm("Pénalité") + sm("Restitution du fonds"), deb: sm("Déblocage du fonds"),
     nFre: txM.filter(t => t.type === "Paiement frais").length };
 }
 function renderTablo(m){
@@ -1160,12 +1165,18 @@ function renderTablo(m){
       sub = !x.objK ? "Pa gen objektif nouvo kliyan pou ajan sa a" : x.ok ? "Objektif la atenn ✔" : "Pou jodi a ou ta dwe gen " + x.objJodi + " · pwojeksyon fen mwa : " + x.proj + " · rete " + x.bezwen + " kliyan pou " + x.jRete + " jou travay"; }
     else { v = x.ok ? "0<small>HTG</small>" : nb(x.val) + '<small>HTG</small>';
       sub = x.ok ? "Objektif la respekte ✔" : x.n + (x.k === "fre" ? " cycle gen frè an reta" : " cycle pase dat echeyans san kapital la pa tounen"); }
-    return '<div class="obj ' + x.eta + '" data-tb="' + x.k + '"><div class="oh"><span class="ot">' + x.t + '</span>'
-      + '<span class="tag ' + (x.eta === "vet" ? "ok" : x.eta === "jon" ? "warn" : "err") + '">' + (x.eta === "vet" ? "Atenn" : x.eta === "jon" ? "Prèske" : "Pa atenn") + '</span></div>'
+    const lisK = x.k === "fre" ? T.freRet : x.k === "kap" ? T.kapRet : T.kliMwa, ouv = S.tbDet === x.k;
+    return '<div class="obj ' + x.eta + '" data-tb="' + x.k + '" style="cursor:' + (lisK.length ? "pointer" : "default") + '"><div class="oh"><span class="ot">' + x.t + '</span>'
+      + '<span class="tag ' + (x.eta === "vet" ? "ok" : x.eta === "jon" ? "warn" : "err") + '">' + (x.eta === "vet" ? (x.ok ? "Atenn" : "Sou bon wout") : x.eta === "jon" ? "Prèske" : "Pa atenn") + '</span></div>'
       + '<div class="ov">' + v + '</div><div class="os">' + sub + '</div>' + (x.k === "kli" ? '<div class="pb"><i style="width:' + bar + '%"></i></div>'
-        + (mgr && ag ? '<button class="btn sec" type="button" data-tbobj style="margin:12px 0 0;padding:10px">✎ Chanje objektif ajan sa a</button>' : '') : '') + '</div>';
+        + (mgr && ag ? '<button class="btn sec" type="button" data-tbobj style="margin:12px 0 0;padding:10px">✎ Chanje objektif ajan sa a</button>' : '') : '')
+      + (lisK.length ? '<div class="fw-go" style="padding-top:8px">' + (ouv ? "Kache lis la ▴" : "Wè lis la ▾") + '</div>' : '') + '</div>'
+      + (ouv && lisK.length ? (x.k === "kli" ? lisKli(lisK) : lis(lisK)) : '');
   };
-  const lis = l => l.length ? '<div class="card">' + l.map(y => { const c = clientOfCycle(y); return '<div class="row" data-cycle="' + y.id + '" style="padding:6px 0"><div class="grow"><div class="name" style="font-size:14px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div><div class="sub">' + esc(y.numero || "") + ' · fen ' + dmy(y.date_limite) + '</div></div><b class="money">' + htg(T.det === "fre" ? y.fre_avan : y.kap_deyo) + '</b></div>'; }).join("") + '</div>' : '';
+  const lisKli = l => '<div class="card" style="margin-top:-4px">' + l.map(it => '<div class="row" data-client="' + it.c.id + '" style="padding:6px 0;cursor:pointer"><div class="grow"><div class="name" style="font-size:14px">' + esc(it.c.prenom + " " + it.c.nom) + '</div>'
+    + '<div class="sub">' + "Enskri " + dmy(it.c.date_inscription) + ' · ' + (it.deb1 ? "premye deblokaj " + dmy(it.deb1) : it.konte ? "debloke" : "poko debloke") + '</div></div>'
+    + '<span class="tag ' + (it.konte ? "ok" : "warn") + '">' + (it.konte ? "Konte" : "Pa konte") + '</span></div>').join("") + '</div>';
+  const lis = l => l.length ? '<div class="card" style="margin-top:-4px">' + l.map(y => { const c = clientOfCycle(y); return '<div class="row" data-cycle="' + y.id + '" style="padding:6px 0"><div class="grow"><div class="name" style="font-size:14px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div><div class="sub">' + esc(y.numero || "") + ' · fen ' + dmy(y.date_limite) + '</div></div><b class="money">' + htg(T.det === "fre" ? y.fre_avan : y.kap_deyo) + '</b></div>'; }).join("") + '</div>' : '';
   T.det = S.tbDet;
   const ln = (a, b, cls) => '<div class="ln' + (cls ? " " + cls : "") + '"><span>' + a + '</span><b>' + b + '</b></div>';
   m.innerHTML = '<h2>Tablo pèfòmans</h2>' + (mgr && S.equipe.length ? agentPicker("data-tbag", S.tbAg, { noAll: true, agentsOnly: true }) : '')
@@ -1174,7 +1185,6 @@ function renderTablo(m){
     + '<div class="ft" style="margin-top:4px">Kolekte nan mwa a : ' + htg(T.kolekte) + ' · ' + T.open.length + ' cycle aktif</div></div></div></div>'
     + '<button class="btn sec" type="button" data-rmopen style="margin:0 0 12px">📄 ' + L("Rapò mi-mwa", "Rapport mi-mois") + '</button>'
     + '<h3>Objektif mwa a</h3>' + T.o.map(kat).join("")
-    + (S.tbDet && (S.tbDet === "fre" ? T.freRet : T.kapRet).length ? '<h3>' + (S.tbDet === "fre" ? "Cycle ak frè an reta" : "Cycle ak kapital an reta") + '</h3>' + lis(S.tbDet === "fre" ? T.freRet : T.kapRet) : '')
     + '<h3>Anvlòp jodi a</h3><div class="card tb-list">'
     + ln("Fon finans resevwa", htg(r.avOk))
     + ln("Frè kolekte (kach)", htg(r.fre.esp)) + ln("Penalite (kach)", htg(r.pen.esp)) + ln("Kapital remèt (kach)", htg(r.rem.esp))
@@ -1185,7 +1195,7 @@ function renderTablo(m){
     + (r.avAt ? ln("Fon finans poko konfime", htg(r.avAt)) : '')
     + '</div>' + (r.kes < 0 ? '<div class="nt"><b>Atansyon :</b> deblokaj yo depase kòb ou te genyen. Verifye fon finans lan.</div>' : '');
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.tbDet = ""; render(); });
-  m.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const k = b.dataset.tb; if (k === "kli") return; S.tbDet = S.tbDet === k ? "" : k; render(); });
+  m.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const k = b.dataset.tb; S.tbDet = S.tbDet === k ? "" : k; render(); });
   const ro = m.querySelector("[data-rmopen]"); if (ro) ro.onclick = () => { S.page = "rapomm"; render(); };
   const bo = m.querySelector("[data-tbobj]");
   if (bo) bo.onclick = async e => {

@@ -14,6 +14,9 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    [/^Enskri (\d\d\/\d\d\/\d{4}) · premye deblokaj (\d\d\/\d\d\/\d{4})$/, "Inscrit le $1 · 1er déblocage le $2"],
+    [/^Enskri (\d\d\/\d\d\/\d{4}) · poko debloke$/, "Inscrit le $1 · pas encore débloqué"],
+    [/^Enskri (\d\d\/\d\d\/\d{4}) · debloke$/, "Inscrit le $1 · débloqué"],
     [/\(ansyen (DB-[0-9A-Z-]+)\)/g, "(ancien $1)"],
     // Fèy wout jodi a
     [/(\d+) kliyan poko peye/g, function (m, n) { return n + (n > 1 ? " clients pas encore payés" : " client pas encore payé"); }],
@@ -74,6 +77,11 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Sou bon wout", "En bonne voie"],
+    ["Wè lis la ▾", "Voir la liste ▾"],
+    ["Kache lis la ▴", "Masquer la liste ▴"],
+    ["Konte", "Compté"],
+    ["Pa konte", "Non compté"],
     ["Ou ka wè sèlman pwòp rapò pa w.", "Vous ne pouvez voir que votre propre rapport."],
     ["Peryòd la pa bon.", "Période invalide."],
     ["Fèy wout jodi a", "Feuille de route du jour"],
