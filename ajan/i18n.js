@@ -79,6 +79,7 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Kòb nan men w", "Montant en main"],
     ["Anvlòp", "Enveloppe"],
     ["Anvlòp alwe", "Enveloppe allouée"],
     ["Ekilibre", "Équilibrée"],
