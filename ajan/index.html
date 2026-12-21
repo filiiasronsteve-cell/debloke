@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.8"></script>
+<script src="i18n.js?v=5.9"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -545,7 +545,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.8 · 21/12/2026";
+const APP_VERSION = "5.9 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1319,6 +1319,54 @@ function kfClientHtml(c){
   const as = S.ana.filter(a => a.client_id === c.id), ekri = S.moi && ["agent", "manager", "responsable", "admin"].includes(S.moi.role);
   return '<div data-notr><h3>' + L("Fich analiz", "Fiches d'analyse") + '</h3>' + (as.length ? as.map(a => '<div class="card" data-kfav="' + a.id + '" style="cursor:pointer"><div class="row"><span class="grow">' + dmy(a.date_analyse) + ' · ' + kfDecL(a.decision) + (a.montant_demande ? ' · ' + htg(a.montant_demande) : '') + (a._local ? ' · <b>' + L("ap tann", "en attente") + '</b>' : '') + '</span><span class="tag ' + kfTagC(a.statut) + '">' + kfStL(a.statut) + '</span></div></div>').join("") : '<div class="sub">' + L("Pa gen fich analiz.", "Pas de fiche d'analyse.") + '</div>')
     + (ekri ? '<button class="btn ghost" type="button" data-kfana="' + c.id + '">📝 ' + L("Ranpli yon fich analiz", "Remplir une fiche d'analyse") + '</button>' : '') + '</div>';
+}
+
+/* ---------- Fon finans responsab kès la bay ajan yo pou deblokaj (debloke_avances) ---------- */
+const avStL = st => ({ "En attente": L("Ap tann konfimasyon ajan an", "En attente de confirmation"), "Confirmé": L("Ajan an konfime ✔", "Confirmé par l'agent ✔"), "Contesté": L("Ajan an konteste", "Contesté par l'agent") }[st] || st);
+function kesFonHtml(d, K){
+  const avs = (K.av || []).filter(a => a.statut !== "Annulé" && (!S.kAg || a.agent_id === S.kAg)), tot = avs.reduce((x, a) => x + +a.montant, 0), ok = avs.filter(a => a.statut === "Confirmé").reduce((x, a) => x + +a.montant, 0);
+  const pe = d >= addDays(today(), -2);
+  return '<div class="card" data-notr style="margin:8px 0 12px;border-left:4px solid var(--brand)"><div class="row"><div class="grow"><div class="name">💵 ' + L("Fon bay ajan yo pou deblokaj", "Fonds remis aux agents pour les déblocages") + '</div><div class="sub">' + dmy(d) + ' · ' + L("total ", "total ") + htg(tot) + (tot ? ' · ' + L("konfime ", "confirmé ") + htg(ok) : '') + '</div></div></div>'
+    + (avs.length ? avs.map(a => '<div class="row" style="padding:8px 0;border-top:1px solid var(--line);gap:8px;align-items:center"><div class="grow"><b>' + esc(nomAgent(a.agent_id) || "—") + '</b> · ' + htg(a.montant) + '<div class="sub"><span class="tag ' + (a.statut === "Confirmé" ? "ok" : a.statut === "Contesté" ? "err" : "warn") + '">' + avStL(a.statut) + '</span>' + (a.note ? ' · ' + esc(a.note) : '') + (a.commentaire_agent ? ' · « ' + esc(a.commentaire_agent) + ' »' : '') + '</div></div>'
+        + (a.statut !== "Confirmé" ? '<button class="chip" type="button" data-kfonk="' + a.id + '" style="margin:0">✎</button><button class="chip" type="button" data-kfonx="' + a.id + '" style="margin:0;color:var(--err)">✖</button>' : '') + '</div>').join("")
+      : '<div class="sub" style="padding:6px 0">' + L("Poko gen kòb bay ajan pou jou sa a.", "Aucun fonds remis aux agents ce jour.") + '</div>')
+    + (pe ? '<button class="btn" type="button" id="kFonNew" style="margin-top:8px">＋ ' + L("Bay kòb yon ajan", "Remettre des fonds à un agent") + '</button>' : '<div class="sub">' + L("Ou ka antre fon sèlman pou 3 dènye jou yo.", "Saisie possible seulement pour les 3 derniers jours.") + '</div>')
+    + '<div class="sub" style="margin-top:6px">' + L("Ajan an resevwa l sou telefòn li pou l konfime. Kòb la soti nan Kès prè a otomatikman.", "L'agent le reçoit sur son téléphone pour confirmer. Le montant sort automatiquement de la Caisse prêt.") + '</div></div>';
+}
+function wireKesFon(m){
+  const d = S.kDate || today(), K = S.kes[d]; if (!K) return;
+  const done = async (msg) => { toast(msg); delete S.kes[d]; S.kp.data = {}; try { await kesLoad(d); } catch (e) {} render(); };
+  const save = async (id, ag, v, note, msg) => { try { await rpc("debloke_avance_saisir", { p_id: id, p_agent: ag, p_date: d, p_montant: v, p_note: note }); await done(msg); } catch (e) { toast(e.message || String(e), true); } };
+  const nw = m.querySelector("#kFonNew");
+  if (nw) nw.onclick = () => {
+    if (!S.online) return toast(L("Fòk ou gen entènèt.", "Il faut Internet."), true);
+    let pick = S.kAg || "";
+    sheet('<div data-notr><div class="name" style="font-size:20px">💵 ' + L("Bay kòb yon ajan", "Remettre des fonds à un agent") + '</div><div class="sub">' + L("Pou deblokaj · ", "Pour les déblocages · ") + dmy(d) + '</div>'
+      + '<label>' + L("Ajan ki resevwa kòb la *", "Agent qui reçoit les fonds *") + '</label>' + agentPicker("data-kfag", pick, { agentsOnly: true, noAll: true })
+      + fIn("kfM", L("Montan (HTG) *", "Montant (HTG) *"), "number", "", ' inputmode="numeric" min="1" step="50"') + fIn("kfN", L("Nòt (fakiltatif)", "Note (facultative)"), "text", "", ' placeholder="' + L("Egz. kès maten", "Ex. : caisse du matin") + '"')
+      + '<button class="btn cta" id="kfOk" type="button">' + L("Anrejistre", "Enregistrer") + '</button><button class="btn ghost" id="kfNo" type="button">' + L("Anile", "Annuler") + '</button></div>');
+    const sb = $("#sheetBody");
+    sb.querySelectorAll("[data-kfag]").forEach(b => b.onclick = () => { pick = b.dataset.kfag; sb.querySelectorAll("[data-kfag]").forEach(x => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", x === b); }); });
+    $("#kfNo").onclick = closeSheet;
+    $("#kfOk").onclick = async () => {
+      const v = Math.round(Number($("#kfM").value)), note = $("#kfN").value.trim() || null;
+      if (!pick) return toast(L("Chwazi yon ajan.", "Choisissez un agent."), true);
+      if (!(v > 0)) return toast(L("Mete montan an.", "Indiquez le montant."), true);
+      if (!await ask({ icon: "cash", title: L("Bay kòb ajan", "Remettre des fonds"), big: htg(v), rows: [[L("Ajan", "Agent"), nomAgent(pick)], [L("Dat", "Date"), dmy(d)], [L("Nòt", "Note"), note || "—"]], msg: L("Ajan an ap resevwa l sou telefòn li pou l konfime.", "L'agent le recevra sur son téléphone pour confirmer."), ok: L("Wi, anrejistre", "Oui, enregistrer") })) return;
+      closeSheet(); await save(uuid(), pick, v, note, L("Fon ", "Fonds ") + htg(v) + " · " + nomAgent(pick) + " ✔");
+    };
+  };
+  m.querySelectorAll("[data-kfonk]").forEach(b => b.onclick = async () => {
+    const a = (K.av || []).find(x => x.id === b.dataset.kfonk); if (!a) return;
+    const v = Math.round(Number(await ask({ icon: "cash", title: L("Korije montan an", "Corriger le montant"), msg: L("Nouvo montan pou ", "Nouveau montant pour ") + nomAgent(a.agent_id) + " (HTG)", input: { type: "number", value: Math.round(a.montant) }, ok: L("Anrejistre", "Enregistrer") })));
+    if (!(v > 0)) return;
+    await save(a.id, a.agent_id, v, a.note || null, L("Fon korije ✔", "Fonds corrigé ✔"));
+  });
+  m.querySelectorAll("[data-kfonx]").forEach(b => b.onclick = async () => {
+    const a = (K.av || []).find(x => x.id === b.dataset.kfonx); if (!a) return;
+    if (!await ask({ icon: "warn", tone: "danger", title: L("Anile fon sa a ?", "Annuler ce fonds ?"), big: htg(a.montant), rows: [[L("Ajan", "Agent"), nomAgent(a.agent_id)], [L("Dat", "Date"), dmy(a.date_jour)]], ok: L("Anile", "Annuler") })) return;
+    try { await rpc("debloke_avance_annuler", { p_id: a.id }); await done(L("Fon an anile", "Fonds annulé")); } catch (e) { toast(e.message || String(e), true); }
+  });
 }
 
 /* ---------- KÈS PRÈ JOUNALYE (biwo) ---------- */
@@ -2429,6 +2477,8 @@ function feyWout(fa){
   const A = [];
   const ak = (ton, t, m, lis, go) => A.push('<div class="fw-a ' + ton + '"><div class="fw-n">' + (A.length + 1) + '</div><div class="grow"><div class="fw-t">' + t + '</div><div class="fw-m">' + m + '</div>' + (lis || "") + (go ? '<button type="button" class="fw-go" data-fwgo="' + go + '">Ale fè l →</button>' : '') + '</div></div>');
   const avFre = l => sm(l, freTout) > 0 ? ' · <span class="fw-f">kapital + frè</span>' : '';
+  const avM = !mgr && me ? S.avances.filter(a => a.agent_id === me && a.statut === "En attente") : [];
+  if (avM.length) ak("u", L("Konfime kòb finans ou resevwa a", "Confirmer les fonds reçus"), '<b>' + htg(avM.reduce((x, a) => x + +a.montant, 0)) + '</b> · ' + avM.map(a => dmy(a.date_jour)).join(", ") + ' · ' + L("di si montan an bon", "dites si le montant est juste"), '', "fon");
   if (kapJodi.length) ak("u", "Rekipere kapital ki rive jodi a", '<b>' + htg(sm(kapJodi, kapFre)) + '</b> · ' + kapJodi.length + ' kliyan' + avFre(kapJodi), noms(kapJodi, kapFre), "fen");
   if (kapNouvo.length) ak("u", "Rekipere nouvo reta yo avan yo vin ansyen", '<b>' + htg(sm(kapNouvo, kapFre)) + '</b> · ' + kapNouvo.length + ' kliyan' + avFre(kapNouvo), noms(kapNouvo, kapFre), "reta");
   if (freRet.length) ak("w", "Ranmase frè an reta yo touswit", '<b>' + htg(sm(freRet, freAvanY)) + '</b> · ' + freRet.length + ' kliyan', noms(freRet, freAvanY), "reta");
@@ -2457,6 +2507,7 @@ function feyWout(fa){
 function wireFeyWout(m){
   m.querySelectorAll("[data-fwgo]").forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.fwgo;
     if (g === "nouvo") { S.page = "nouvo"; return render(); }
+    if (g === "fon") { const a = S.avances.find(x => x.agent_id === (S.moi && S.moi.user_id) && x.statut === "En attente"); S.page = "rapo"; if (a) S.rDate = a.date_jour; return render(); }
     if (g === "swivi") { S.page = "tranzaksyon"; S.txTab = "swivi"; S.swF = "tout"; return render(); }
     if (g === "ren") { S.page = "eval"; S.ev = S.ev || { f: "", q: "" }; S.ev.seg = "ren"; return render(); }
     S.page = "tranzaksyon"; S.txTab = "kont"; S.tkF.st = g === "fen" ? "tout" : g; S.tkF.sort = g === "fen" ? "fen" : "prio"; render(); });
@@ -3333,10 +3384,10 @@ function renderRapo(m){
     + r.av.map(a => '<div class="av-it"><div class="grow"><b>' + htg(a.montant) + '</b>' + (!ag ? ' · ' + esc(nomAgent(a.agent_id)) : '') + (a.note ? '<div class="sub">' + esc(a.note) + '</div>' : '') + (a.commentaire_agent ? '<div class="sub">Ajan : ' + esc(a.commentaire_agent) + '</div>' : '') + '</div>'
       + (a._local ? '<span class="tag n">Ap voye</span>' : AV_TAG[a.statut] || '')
       + (!mgr && a.statut === "En attente" && a.agent_id === S.moi.user_id ? '<div class="av-bt"><button class="btn" data-avok="' + a.id + '" type="button">Mwen resevwa l</button><button class="btn ghost" data-avno="' + a.id + '" type="button">Montan an pa bon</button></div>' : '')
-      + (mgr && a.statut !== "Confirmé" ? '<div class="av-bt"><button class="btn sec" data-aved="' + a.id + '" type="button">Korije</button><button class="btn ghost" data-avx="' + a.id + '" type="button">Anile</button></div>' : '')
+      + ((mgr || kes) && a.statut !== "Confirmé" ? '<div class="av-bt"><button class="btn sec" data-aved="' + a.id + '" type="button">Korije</button><button class="btn ghost" data-avx="' + a.id + '" type="button">Anile</button></div>' : '')
       + '</div>').join("")
-    + (mgr && ag ? '<div class="sub" style="margin-top:10px;font-weight:700">Antre kòb finans bay ' + esc(nomAg) + ' :</div><div class="av-it" style="border-top:0;padding-top:4px"><input id="rAvM" type="number" inputmode="numeric" min="1" step="50" placeholder="Montan (HTG)" style="flex:1;min-width:0;font-family:var(--font-num);font-weight:700"><input id="rAvN" type="text" placeholder="Nòt (opsyonèl)" style="flex:1;min-width:0"><button class="btn" id="rAvOk" type="button" style="margin:0">Antre fon pou ' + esc(nomAg) + '</button></div>' : '')
-    + (mgr && !ag ? '<button class="btn" id="rAvNew" type="button" style="margin-top:12px">＋ Antre kòb finans bay yon ajan</button>' : '')
+    + ((mgr || kes) && ag ? '<div class="sub" style="margin-top:10px;font-weight:700">Antre kòb finans bay ' + esc(nomAg) + ' :</div><div class="av-it" style="border-top:0;padding-top:4px"><input id="rAvM" type="number" inputmode="numeric" min="1" step="50" placeholder="Montan (HTG)" style="flex:1;min-width:0;font-family:var(--font-num);font-weight:700"><input id="rAvN" type="text" placeholder="Nòt (opsyonèl)" style="flex:1;min-width:0"><button class="btn" id="rAvOk" type="button" style="margin:0">Antre fon pou ' + esc(nomAg) + '</button></div>' : '')
+    + ((mgr || kes) && !ag ? '<button class="btn" id="rAvNew" type="button" style="margin-top:12px">＋ Antre kòb finans bay yon ajan</button>' : '')
     + '</div>';
 
   // 2-4. Frè, Remèt, Debloke
@@ -3538,7 +3589,7 @@ function wireKesRows(m, d, rerender){
 }
 const kesTabs = () => '<div class="chips" style="margin:4px 0 8px" data-notr><button type="button" class="chip' + (S.kesTab !== "pre" ? " sel" : "") + '" data-kestab="val">' + L("Validasyon", "Validation") + '</button><button type="button" class="chip' + (S.kesTab === "pre" ? " sel" : "") + '" data-kestab="pre">' + L("Kès prè", "Caisse prêt") + '</button></div>';
 function renderKes(m){
-  setTimeout(() => m.querySelectorAll("[data-kestab]").forEach(b => b.onclick = () => { S.kesTab = b.dataset.kestab; render(); }), 0);
+  setTimeout(() => { m.querySelectorAll("[data-kestab]").forEach(b => b.onclick = () => { S.kesTab = b.dataset.kestab; render(); }); wireKesFon(m); }, 0);
   if (S.kesTab === "pre") { const rr = () => { if (S.page === "kes" && S.kesTab === "pre") render(); }; m.innerHTML = kesTabs() + renderKesPre(rr); wireKesPre(m, rr); return; }
   if (!S.kDate) S.kDate = today();
   const d = S.kDate, K = S.kes[d];
@@ -3555,6 +3606,7 @@ function renderKes(m){
   const sum = f => all.filter(f).reduce((s, x) => s + Number(x.t.montant), 0), cnt = f => all.filter(f).length;
   html += '<div class="kstat">' + [["attente", "Ap tann"], ["valide", "Valide"], ["rejte", "Rejte / modifye"], ["tout", "Tout"]].map(([k, l]) =>
       '<button type="button" data-kf="' + k + '" class="' + (S.kF === k ? "on " : "") + k + '"><b>' + cnt(grp[k]) + '</b><span>' + l + '</span><small>' + htg(sum(grp[k])) + '</small></button>').join("") + '</div>';
+  html += kesFonHtml(d, K);
   const list = all.filter(grp[S.kF] || grp.attente);
   S.kSel = S.kSel.filter(id => list.some(x => x.t.id === id && x.st === "En attente"));
   const byAg = {}; list.forEach(x => (byAg[x.t.agent_id] = byAg[x.t.agent_id] || []).push(x));
