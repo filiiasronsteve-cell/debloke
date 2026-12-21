@@ -517,7 +517,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.9 · 21/12/2026";
+const APP_VERSION = "4.0 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -831,7 +831,7 @@ async function pull(){
   const [moi, clients, comptes, cycles, baremes] = await Promise.all([
     sel("debloke_personnel", "select=user_id,nom,role,telephone,objectif_clients&user_id=eq." + S.session.user_id),
     sel("debloke_v_clients", "select=*&order=nom.asc"),
-    sel("debloke_comptes", "select=id,numero,client_id,statut,limite_autorisee,date_ouverture&order=date_ouverture.desc"),
+    sel("debloke_comptes", "select=id,numero,numero_ancien,client_id,statut,limite_autorisee,date_ouverture&order=date_ouverture.desc"),
     sel("debloke_v_cycles", "select=*&statut=not.in.(Annulé)&order=date_debut.desc&limit=500"),
     sel("debloke_baremes_frais", "select=frais_journalier&actif=eq.true&order=frais_journalier.asc")
   ]);
@@ -917,6 +917,12 @@ const cyclesOfCompte = kid => S.cycles.filter(y => y.compte_id === kid);
 const cyclesOfClient = cid => comptesOf(cid).flatMap(k => cyclesOfCompte(k.id));
 const clientOfCycle = y => { const k = S.comptes.find(k => k.id === y.compte_id); return k && clientById(k.client_id); };
 const isOpen = y => !/Terminé|Annulé/.test(y.statut);
+// Ansyen nimewo Airtable (DB-000028 / DB-000028-C03) pou kont ki pran fòma DBK la : rechèch + afichaj
+const kontY = y => S.comptes.find(k => k.id === y.compte_id);
+const ansKont = k => (k && k.numero_ancien) || "";
+const ansCycle = y => { const k = kontY(y); return k && k.numero_ancien && y.numero && y.numero.indexOf(k.numero) === 0 ? k.numero_ancien + y.numero.slice(k.numero.length) : ""; };
+const nimewoKliyan = c => comptesOf(c.id).map(k => (k.numero || "") + " " + ansKont(k)).join(" ");
+const ansTxt = a => a ? ' <span class="sub" style="font-weight:600">(ansyen ' + esc(a) + ')</span>' : '';
 // Eta peman yon cycle jodi a (menm règ ak Tablo a)
 const jodiKonteY = y => { const j = today(), w = new Date(j + "T12:00:00").getDay();
   return y.date_debut <= j && j <= (y.date_limite || j) && !(y.jours_repos || []).map(Number).includes(w) && !(w === 0 && y.dimanches_exclus !== false); };
@@ -1179,7 +1185,7 @@ function resultCard(r){
 }
 function renderKliyan(m){
   const q = S.q.trim().toLowerCase(), qd = q.replace(/\D/g, ""), near = S.near;
-  let list = S.clients.filter(c => !q || (c.prenom + " " + c.nom + " " + (c.code_client || "")).toLowerCase().includes(q) || (qd.length >= 3 && String(c.telephone || "").includes(qd.slice(-8))));
+  let list = S.clients.filter(c => !q || (c.prenom + " " + c.nom + " " + (c.code_client || "") + " " + nimewoKliyan(c)).toLowerCase().includes(q) || (qd.length >= 3 && String(c.telephone || "").includes(qd.slice(-8))));
   if (near) list = list.filter(c => c.gps_lat != null).map(c => (c._d = distM(near, { lat: c.gps_lat, lng: c.gps_lng }), c)).filter(c => c._d <= 1000).sort((a, b) => a._d - b._d);
   else if (S.kSort === "pre" && S.pos) list.sort((a, b) => (a.gps_lat == null) - (b.gps_lat == null) || (a.gps_lat == null ? 0 : distM(S.pos, { lat: a.gps_lat, lng: a.gps_lng }) - distM(S.pos, { lat: b.gps_lat, lng: b.gps_lng })));
   else list.sort((a, b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom));
@@ -1278,7 +1284,7 @@ function openClient(id){
     + (isMgr() && c.correspondance ? '<div>Doublon</div><div>' + ({ nouveau: "Nouvo moun", nif: "Konekte pa NIF", telephone: "Konekte pa telefòn", a_verifier: '<span class="tag err">A verifye</span> telefòn oswa NIF sa a egziste deja pou lòt moun' }[c.correspondance] || esc(c.correspondance)) + '</div>' : '') + '</div></div>'
     + (!gps ? '<button class="btn sec" id="cGps" type="button">📍 Mwen nan biznis li : anrejistre pozisyon an</button>'
       : isMgr() && !c._local ? '<button class="btn ghost" id="cGps" type="button">📍 Korije pozisyon biznis la (mwen la kounye a)</button>' : '')
-    + '<h3>Kont</h3>' + (ks.length ? ks.map(k => '<div class="card"><div class="row"><div class="grow name">' + esc(k._local ? "Nouvo kont (ap tann)" : k.numero) + '</div><span class="tag ' + (k.statut === "Actif" ? "ok" : "n") + '">' + esc(k.statut) + '</span></div></div>').join("")
+    + '<h3>Kont</h3>' + (ks.length ? ks.map(k => '<div class="card"><div class="row"><div class="grow name">' + esc(k._local ? "Nouvo kont (ap tann)" : k.numero) + ansTxt(ansKont(k)) + '</div><span class="tag ' + (k.statut === "Actif" ? "ok" : "n") + '">' + esc(k.statut) + '</span></div></div>').join("")
       : '<div class="sub">Pa gen kont.</div><button class="btn" id="cOpen" type="button">Ouvri yon kont Debloke</button>')
     + (kActif && !ys.some(isOpen) ? '<button class="btn" id="cCyc" type="button">➕ Nouvo cycle</button>' : '')
     + '<h3>Cycle</h3>' + (ys.length ? ys.map(cycleCard).join("") : '<div class="sub">Pa gen cycle.</div>'));
@@ -1313,7 +1319,7 @@ function openCycle(id){
   const c = clientOfCycle(y);
   const hist = S.tx.filter(t => t.cycle_id === id).sort((a, b) => String(b.capture_le).localeCompare(String(a.capture_le))).slice(0, 15);
   const late = +y.frais_en_retard > 0;
-  sheet('<div class="row">' + (c ? avatar(c) : '') + '<div class="grow"><div class="name" style="font-size:19px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div><div class="sub">' + esc(y.numero) + ' · ' + esc(y.statut) + '</div></div>'
+  sheet('<div class="row">' + (c ? avatar(c) : '') + '<div class="grow"><div class="name" style="font-size:19px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div><div class="sub">' + esc(y.numero) + ansTxt(ansCycle(y)) + ' · ' + esc(y.statut) + '</div></div>'
     + (late ? '<span class="tag err">Reta ' + htg(y.frais_en_retard) + '</span>' : isOpen(y) ? '<span class="tag ok">Ajou</span>' : '') + '</div>'
     + '<div class="card" style="margin-top:12px"><div class="row"><div class="grow"><div class="sub" style="font-weight:700">' + htg(y.frais_journalier) + ' / jou</div><div class="name">Jou ' + (y.jours_consommes || 0) + ' sou ' + y.nb_jours_prevu + '</div></div><div class="sub">fen ' + dmy(y.date_limite) + '</div></div>' + dayDots(y) + '</div>'
     + '<div class="minis"><div><span>Fon debloke</span><b>' + htg(y.fonds_decaisse) + '</b></div><div><span>Frè peye</span><b style="color:var(--ok)">' + htg(y.frais_payes) + '</b></div><div><span>Pou remèt</span><b style="color:var(--warn)">' + htg(y.fonds_a_restituer) + '</b></div></div>'
@@ -1419,7 +1425,7 @@ function openNewCycle(c, k, opts = {}){
 function openCyclePicker(){
   const items = S.clients.map(c => {
     const k = comptesOf(c.id).find(x => x.statut === "Actif"), open = cyclesOfClient(c.id).find(isOpen);
-    return { c, k, open, s: (c.prenom + " " + c.nom + " " + (c.code_client || "") + " " + (c.telephone || "") + " " + (k && k.numero || "")).toLowerCase() };
+    return { c, k, open, s: (c.prenom + " " + c.nom + " " + (c.code_client || "") + " " + (c.telephone || "") + " " + (k && k.numero || "") + " " + ansKont(k)).toLowerCase() };
   }).sort((a, b) => (!!a.open - !!b.open) || (a.c.nom + a.c.prenom).localeCompare(b.c.nom + b.c.prenom));
   const row = (it, i) => '<div class="card" data-pk="' + i + '" data-s="' + esc(it.s) + '" style="' + (it.open ? "opacity:.55" : "") + '"><div class="row">' + avatar(it.c)
     + '<div class="grow"><div class="name" style="font-size:15px">' + esc(it.c.prenom + " " + it.c.nom) + '</div><div class="sub">' + kodHtml(it.c.code_client, it.k ? (it.k._local ? "Nouvo kont" : it.k.numero) : "Pa gen kont", it.c.telephone) + '</div></div>'
@@ -1686,7 +1692,7 @@ const TX_ICO = { "Paiement frais": "💵", "Restitution du fonds": "↩️", "D�
 function renderTranzaksyon(m){
   const open = S.cycles.filter(isOpen);
   const q = S.txQ.trim().toLowerCase();
-  const match = (c, y) => !q || ((c ? c.prenom + " " + c.nom + " " + (c.code_client || "") + " " + (c.telephone || "") : "") + " " + (y && y.numero || "")).toLowerCase().includes(q);
+  const match = (c, y) => !q || ((c ? c.prenom + " " + c.nom + " " + (c.code_client || "") + " " + (c.telephone || "") : "") + " " + (y ? (y.numero || "") + " " + ansCycle(y) + " " + ansKont(kontY(y)) : "")).toLowerCase().includes(q);
   m.innerHTML = '<div class="row" style="margin:4px 0 10px"><h2 class="grow" style="margin:0">Tranzaksyon</h2><button class="btn" id="tNewC" type="button" style="width:auto;margin:0;padding:10px 14px">➕ Nouvo cycle</button></div>'
     + '<div class="chips" style="margin-bottom:8px"><button class="chip' + (S.txTab === "kont" ? " sel" : "") + '" data-tab="kont" type="button">Kont aktif (' + open.length + ')</button>'
     + '<button class="chip' + (S.txTab === "istorik" ? " sel" : "") + '" data-tab="istorik" type="button">Istorik</button></div>'

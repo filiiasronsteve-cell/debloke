@@ -14,6 +14,7 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    [/\(ansyen (DB-[0-9A-Z-]+)\)/g, "(ancien $1)"],
     // Fèy wout jodi a
     [/(\d+) kliyan poko peye/g, function (m, n) { return n + (n > 1 ? " clients pas encore payés" : " client pas encore payé"); }],
     [/(\d+) kliyan enskri nan mwa a poko resevwa premye kòb yo/g, function (m, n) { return n + (n > 1 ? " clients inscrits ce mois-ci n'ont pas encore reçu leur premier fonds" : " client inscrit ce mois-ci n'a pas encore reçu son premier fonds"); }],
