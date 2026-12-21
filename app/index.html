@@ -396,6 +396,29 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 .th.sel{border-color:var(--brand)}
 .th .pv{height:84px;border-radius:12px;position:relative;overflow:hidden;margin-bottom:6px}
 .th .pv i{position:absolute;left:8px;right:8px;border-radius:6px}
+/* Rapò mi-mwa */
+.rm-h{background:#7B1E28;color:#fff;border-radius:22px 22px 0 0;padding:16px 18px}
+.rm-h b{font-size:20px;display:block}.rm-h span{font-size:12.5px;opacity:.85}
+.rm{background:var(--card);border-radius:0 0 22px 22px;box-shadow:var(--shadow);padding:14px 16px 18px;margin:0 0 12px}
+.rm-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+.rm-k div{background:var(--tile);border-radius:12px;padding:10px 12px;min-width:0}
+.rm-k span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.rm-k b{display:block;font-size:21px;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-k small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.rm-k .ok{color:var(--ok)}.rm-k .ko{color:var(--err)}
+.rm h4{color:#7B1E28;font-size:15.5px;margin:16px 0 6px}
+:root[data-theme="nwit"] .rm h4{color:var(--brand)}
+.rm table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.rm th{background:#7B1E28;color:#fff;text-align:left;padding:6px 8px;font-weight:700}
+.rm td{padding:6px 8px;border-bottom:1px solid var(--line)}.rm tr:nth-child(even) td{background:var(--tile)}
+.rm td.n,.rm th.n{text-align:right}.rm .tot td{font-weight:800;background:var(--cream)!important;color:#141B3D}
+.rm .vye{color:var(--err);font-size:12px}.rm .nt{font-size:12px;color:var(--muted);margin-top:4px}
+.rm ul{margin:6px 0 0 18px;padding:0}.rm li{margin:5px 0;line-height:1.45}
+.rm-p{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.rm-p .chip{padding:7px 11px;font-size:13px}
+.rm-tw{overflow-x:auto}
+@media print{ body *{visibility:hidden} #main,#main *{visibility:visible} #main{position:absolute;left:0;top:0;width:100%;padding:0}
+  .rm-p,.agf,.agf-h,[data-noprint]{display:none!important} .rm,.rm-h{box-shadow:none} }
 /* Fèy wout jodi a (Akèy) */
 .fw{background:var(--card);border-radius:26px;box-shadow:var(--shadow);padding:16px;margin:0 0 12px}
 .fw-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -517,7 +540,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.0 · 21/12/2026";
+const APP_VERSION = "4.1 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -938,7 +961,7 @@ const pendingFor = id => S.outbox.some(i => i.status !== "done" && (i.payload.p_
 
 /* ================= EKRAN ================= */
 function render(){
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("act", b.dataset.p === S.page || (S.page === "nouvo" && b.dataset.p === "kliyan") || (S.page === "jodi" && isKes() && b.dataset.p === "kes")));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("act", b.dataset.p === S.page || (S.page === "nouvo" && b.dataset.p === "kliyan") || (S.page === "rapomm" && b.dataset.p === "tablo") || (S.page === "jodi" && isKes() && b.dataset.p === "kes")));
   const m = $("#main");
   $("#navEkip").classList.toggle("hidden", !isMgr());
   // Responsab kès : sèlman Validasyon, Rapò, Senk (pa gen kliyan, epay, kat)
@@ -946,13 +969,14 @@ function render(){
   document.querySelectorAll("nav button").forEach(b => { if (["jodi","tablo","kliyan","tranzaksyon","kat"].includes(b.dataset.p)) b.classList.toggle("hidden", kes); });
   $("#navKes").classList.toggle("hidden", !kes);
   if (kes && !["kes","rapo","senk"].includes(S.page)) S.page = "kes";
+  if (S.page === "rapomm" && kes) S.page = "kes";
   if (!kes && S.page === "kes") S.page = "jodi";
   document.querySelector("nav").classList.toggle("mgr", isMgr());
   if (S.page === "ekip" && !isMgr()) S.page = "jodi";
   if (S.page === "kat" && S.map && document.getElementById("map")) { katRefresh(); return; }   // pa rekonstwi kat la
   if (S.page !== "kat" && S.map) { S.map.remove(); S.map = null; }
   m.dataset.page = S.page;
-  ({ jodi: renderJodi, tablo: renderTablo, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
+  ({ jodi: renderJodi, tablo: renderTablo, rapomm: renderRapoMM, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
   hydrate(m); updateDistances();
 }
 function renderNet(){
@@ -984,6 +1008,105 @@ function cycleCard(y){
     + (ech ? '<span class="tag err">Reta remèt</span>' : late ? '<span class="tag warn">Reta ' + htg(y.frais_en_retard) + '</span>' : y.statut === "Prévu" ? '<span class="tag n">Pou debloke</span>' : '<span class="tag ok">Ajou</span>')
     + '</div>' + daySegs(y)
     + '<div class="row sub" style="margin-top:6px"><span class="grow">Jou ' + (y.jours_consommes || 0) + '/' + y.nb_jours_prevu + ' · frè peye ' + htg(y.frais_payes) + '</span><span>Pou remèt <b class="money">' + htg(rest) + '</b></span></div></div>';
+}
+
+/* ---------- Rapò mi-mwa (kalkile sou sèvè a : debloke_rapo_mimwa) ---------- */
+S.rm = { mwa: "", per: "1", data: {}, err: "", load: "" };
+const L = (ht, fr) => window.LANG === "fr" ? fr : ht;
+const G = n => Math.round(Number(n || 0)).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " G";
+const dm = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—";
+const MWA_HT = ["janvye","fevriye","mas","avril","me","jen","jiyè","out","septanm","oktòb","novanm","desanm"], MWA_FR = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+function rmPeryod(){
+  const mwa = S.rm.mwa || today().slice(0, 7), m1 = mwa + "-01", fen = addDays(addDays(m1, 32).slice(0, 8) + "01", -1);
+  return S.rm.per === "1" ? [m1, mwa + "-15"] : S.rm.per === "2" ? [mwa + "-16", fen] : [m1, fen];
+}
+function renderRapoMM(m){
+  const mgr = isMgr();
+  if (mgr && !S.tbAg) { const a = S.equipe.find(p => p.actif !== false && p.role === "agent"); S.tbAg = a ? a.user_id : ""; }
+  const ag = mgr ? S.tbAg : (S.moi && S.moi.user_id);
+  if (!S.rm.mwa) { S.rm.mwa = today().slice(0, 7); S.rm.per = +today().slice(8, 10) <= 15 && today() > S.rm.mwa + "-01" ? "1" : today().slice(8, 10) > "15" ? "2" : "1"; }
+  const [d1, d2] = rmPeryod(), key = ag + "|" + d1 + "|" + d2, R = S.rm.data[key];
+  const mi = +S.rm.mwa.slice(5, 7) - 1, an = S.rm.mwa.slice(0, 4), mNom = L(MWA_HT[mi], MWA_FR[mi]);
+  const chip = (v, l) => '<button type="button" class="chip' + (S.rm.per === v ? " sel" : "") + '" data-rmper="' + v + '">' + l + '</button>';
+  let h = '<div class="row" style="margin:4px 0 10px" data-noprint><button class="pill busy" type="button" data-rmback>← ' + L("Tablo", "Tableau") + '</button><div class="grow"></div>'
+    + (R ? '<button class="btn sec" type="button" data-rmprint style="width:auto;margin:0;padding:9px 14px">🖨️ ' + L("Enprime / PDF", "Imprimer / PDF") + '</button>' : '') + '</div>'
+    + (mgr && S.equipe.length ? agentPicker("data-tbag", S.tbAg, { noAll: true, agentsOnly: true }) : '')
+    + '<div data-notr><div class="rm-p" data-noprint><button type="button" class="chip" data-rmm="-1">‹</button><b style="min-width:110px;text-align:center">' + mNom + ' ' + an + '</b><button type="button" class="chip" data-rmm="1">›</button>'
+    + chip("1", "1 → 15") + chip("2", "16 → " + L("fen", "fin")) + chip("m", L("Mwa a antye", "Mois complet")) + '</div>';
+  if (!R) {
+    h += '<div class="empty">' + (S.rm.err ? esc(window.tr ? window.tr(S.rm.err) : S.rm.err) : !S.online ? L("Rapò a bezwen entènèt.", "Le rapport nécessite Internet.") : L("Ap prepare rapò a…", "Préparation du rapport…")) + '</div>';
+    m.innerHTML = h + '</div>'; wireRapoMM(m);
+    if (S.online && S.rm.load !== key && !S.rm.err) { S.rm.load = key;
+      rpc("debloke_rapo_mimwa", { p_agent: ag, p_debut: d1, p_fin: d2 }).then(r => { S.rm.data[key] = r; S.rm.load = ""; if (S.page === "rapomm") render(); })
+        .catch(e => { S.rm.err = e.message || String(e); S.rm.load = ""; if (S.page === "rapomm") render(); }); }
+    return;
+  }
+  // ----- Chif -----
+  const J = R.jou || [], nJ = R.jou_travay || J.length, j0f = J.filter(x => +x.fre === 0).length, j0k = J.filter(x => +x.kap === 0).length;
+  const nv = R.nouvo || [], konte = nv.filter(x => x.konte), poko = nv.filter(x => !x.konte), obj = +R.objektif || 0;
+  const proj = R.jt_mwa_pase ? Math.round(konte.length / R.jt_mwa_pase * R.jt_mwa) : 0;
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0, pS = pct(R.fini_san_pen, R.fini), pA = pct(R.fini_ant_san_pen, R.fini_ant);
+  const A = R.aktivite || {}, revni = +A.fre + +A.penalite, PR = R.pa_rantre || [], FL = R.fre_lot || [];
+  const totKap = PR.reduce((a, x) => a + +x.kap, 0), maxFre = J.reduce((a, x) => Math.max(a, +x.fre), 0), dj = J.length ? J[J.length - 1] : null;
+  const fin = R.fin, per = dm(R.debut) + " → " + dm(fin);
+  const k = (lbl, val, sub, cls) => '<div><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + sub + '</small></div>';
+  const vye = PR.filter(x => x.vye), nouvoR = PR.filter(x => !x.vye), freNon = PR.filter(x => +x.fre > 0).concat(FL);
+  const sumK = l => l.reduce((a, x) => a + +x.kap, 0), noms = l => l.map(x => esc(x.nom)).join(", ");
+  const okKli = obj ? konte.length >= obj || proj >= obj : true;
+  h += '<div class="rm-h"><b>' + L("Rapò mi-mwa", "Rapport mi-mois") + ' · ' + esc(R.agent || "") + '</b><span>DEBLOKE · ' + per + ' ' + an + ' (' + nJ + ' ' + L("jou travay", "jours ouvrés") + ') · ' + L("montan an goud (G)", "montants en gourdes (G)") + '</span></div><div class="rm">'
+    + '<div class="rm-k">'
+    + k(L("Nouvo kliyan", "Nouveaux clients"), konte.length + (obj ? " / " + obj : ""), L("pwojeksyon fen mwa : ~", "projection fin de mois : ~") + proj, okKli ? "ok" : "ko")
+    + k(L("Jou ak 0 frè pa peye", "Jours à 0 frais impayés"), j0f + " / " + nJ, L("sib : chak jou", "cible : chaque jour"), j0f === nJ ? "ok" : "ko")
+    + k(L("Jou ak 0 kapital pa rantre", "Jours à 0 capital non rentré"), j0k + " / " + nJ, L("sib : chak jou", "cible : chaque jour"), j0k === nJ ? "ok" : "ko")
+    + k(L("Kliyan aktif ", "Clients actifs ") + dm(fin), R.aktif, G(R.kap_deyo) + L(" kapital deyò", " de capital dehors"))
+    + k(L("Sik ki fini san penalite", "Cycles finis sans pénalité"), R.fini_san_pen + " / " + R.fini, pS + L(" % sik ki te dwe fini", " % des cycles arrivés à terme"), pS >= 85 ? "ok" : "")
+    + k(L("Revni ranmase", "Revenus encaissés"), G(revni), L("frè ", "frais ") + G(A.fre) + " · " + L("penalite ", "pénalités ") + G(A.penalite))
+    + '</div>';
+  // 1. Objektif
+  const st = (ok, mid) => ok ? '<span style="color:var(--ok)">' + L("Atenn", "Atteint") + '</span>' : mid ? '<span style="color:var(--ok)">' + L("Sou bon wout", "En bonne voie") + '</span>' : '<span style="color:var(--err)">' + L("Pa atenn", "Non atteint") + '</span>';
+  h += '<h4>1. ' + L("Objektif pèfòmans yo", "Objectifs de performance") + '</h4><div class="rm-tw"><table><tr><th>' + L("Objektif", "Objectif") + '</th><th>' + L("Sib", "Cible") + '</th><th>' + L("Rezilta", "Résultat") + ' ' + per + '</th><th>' + L("Estati", "Statut") + '</th></tr>'
+    + '<tr><td>' + L("Nouvo kliyan (enskri + premye deblokaj nan mwa a)", "Nouveaux clients (inscrit + premier déblocage dans le mois)") + '</td><td>' + obj + L(" pa mwa", " par mois") + '</td><td>' + konte.length + ' (' + L("pwojeksyon ~", "projection ~") + proj + ')</td><td>' + st(obj && konte.length >= obj, okKli) + '</td></tr>'
+    + '<tr><td>' + L("Frè pa peye", "Frais impayés") + '</td><td>' + L("0 G chak jou", "0 G chaque jour") + '</td><td>' + j0f + ' / ' + nJ + L(" jou a 0 · pi wo : ", " jours à 0 · max : ") + G(maxFre) + '</td><td>' + st(j0f === nJ) + '</td></tr>'
+    + '<tr><td>' + L("Kapital pa rantre (sik ki rive nan dat fen li)", "Capital non rentré (cycles arrivés à échéance)") + '</td><td>' + L("0 G chak jou", "0 G chaque jour") + '</td><td>' + j0k + ' / ' + nJ + L(" jou a 0 · ", " jours à 0 · ") + dm(fin) + ' : ' + G(dj ? dj.kap : 0) + '</td><td>' + st(j0k === nJ) + '</td></tr></table></div>';
+  // 2. Chak jou
+  h += '<h4>2. ' + L("Chak jou : frè ak kapital pa rantre", "Chaque jour : frais et capital non rentrés") + '</h4><div class="rm-tw"><table><tr><th>' + L("Jou", "Jour") + '</th><th class="n">' + L("Frè pa peye", "Frais impayés") + '</th><th class="n">' + L("Kapital pa rantre", "Capital non rentré") + '</th><th class="n">' + L("dont sik ki fini depi ", "dont cycles finis depuis le ") + dm(addDays(R.debut, -1)) + '</th><th class="n">' + L("Kliyan", "Clients") + '</th></tr>'
+    + J.map(x => '<tr><td>' + dm(x.d) + '</td><td class="n">' + G(x.fre) + '</td><td class="n">' + G(x.kap) + '</td><td class="n">' + G(x.kap_nouvo) + '</td><td class="n">' + x.kliyan + '</td></tr>').join("") + '</table></div>'
+    + '<div class="nt">' + L("« dont… » : nouvo reta nan peryòd la, san ansyen reta ki te la anvan.", "« dont… » : nouveaux retards de la période, hors anciens retards.") + '</div>';
+  // 3. Nouvo kliyan
+  h += '<h4>3. ' + L("Nouvo kliyan", "Nouveaux clients") + '</h4>' + (nv.length ? '<div class="rm-tw"><table><tr><th>' + L("Kliyan", "Client") + '</th><th class="n">' + L("Enskri", "Inscrit") + '</th><th class="n">' + L("Premye deblokaj", "Premier déblocage") + '</th></tr>'
+    + nv.map(x => '<tr><td>' + esc(x.nom) + (x.konte ? '' : ' <span class="nt">(' + L("pa konte", "non compté") + ')</span>') + '</td><td class="n">' + dm(x.enskri) + '</td><td class="n">' + (x.deb1 ? dm(x.deb1) : L("poko", "pas encore")) + '</td></tr>').join("") + '</table></div>'
+    + '<div class="nt">' + L("Pa konte : kliyan ki poko pran premye kòb li nan mwa a.", "Non compté : client qui n'a pas encore reçu son premier fonds dans le mois.") + '</div>' : '<div class="nt">' + L("Okenn nouvo kliyan nan mwa a.", "Aucun nouveau client ce mois-ci.") + '</div>');
+  // 4. Sa ki pa rantre
+  h += '<h4>4. ' + L("Sa ki pa rantre nan dat ", "Non rentré au ") + dm(fin) + '</h4>' + (PR.length ? '<div class="rm-tw"><table><tr><th>' + L("Sik", "Cycle") + '</th><th>' + L("Kliyan", "Client") + '</th><th class="n">' + L("Kapital", "Capital") + '</th><th class="n">' + L("Fen sik", "Fin cycle") + '</th><th class="n">' + L("Frè pa peye", "Frais impayés") + '</th></tr>'
+    + PR.map(x => '<tr><td>' + esc(x.numero) + (x.ansyen ? '<div class="nt">' + esc(x.ansyen) + '</div>' : '') + '</td><td>' + esc(x.nom) + (x.vye ? ' <span class="vye">(' + L("ansyen", "ancien") + ')</span>' : '') + '</td><td class="n">' + G(x.kap) + '</td><td class="n">' + dm(x.limite) + '</td><td class="n">' + (+x.fre ? G(x.fre) : "—") + '</td></tr>').join("")
+    + '<tr class="tot"><td colspan="2">Total</td><td class="n">' + G(totKap) + '</td><td></td><td></td></tr></table></div>' : '<div class="nt">' + L("Tout kapital ki te rive nan dat fen li rantre ✔", "Tout le capital arrivé à échéance est rentré ✔") + '</div>')
+    + (FL.length ? '<div class="nt">' + L("Frè pa peye sou lòt sik : ", "Frais impayés sur d'autres cycles : ") + FL.map(x => esc(x.nom) + ' (' + G(x.fre) + ')').join(", ") + '</div>' : '');
+  // 5. Aktivite
+  h += '<h4>5. ' + L("Aktivite ", "Activité ") + per + '</h4><div class="rm-tw"><table><tr><th></th><th class="n">' + L("Montan", "Montant") + '</th></tr>'
+    + [[L("Deblokaj", "Déblocages"), G(A.deblokaj)], [L("Kapital ki tounen", "Capital rentré"), G(A.remet)], [L("Frè ranmase", "Frais encaissés"), G(A.fre)], [L("Penalite ranmase", "Pénalités encaissées"), G(A.penalite)],
+       [L("Sik ki kòmanse", "Cycles démarrés"), A.sik_komanse], [L("Sik ki te dwe fini", "Cycles arrivés à terme"), R.fini], [L("Fini san penalite", "Finis sans pénalité"), R.fini_san_pen + " (" + pS + " %)"]]
+      .map(r => '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>').join("") + '</table></div>';
+  // 6. Pou rès peryòd la
+  const B = [];
+  if (obj) B.push('<b>' + L("Nouvo kliyan", "Nouveaux clients") + ' :</b> ' + (konte.length >= obj ? L("objektif la atenn (", "objectif atteint (") + konte.length + " / " + obj + ") ✔"
+    : konte.length + L(" deja sou ", " déjà sur ") + obj + ". " + (obj - konte.length) + L(" ankò pou fini mwa a.", " de plus pour finir le mois."))
+    + (poko.length ? ' ' + noms(poko) + L(" enskri men poko debloke : debloke yo avan fen mwa a pou yo konte.", " inscrit(s) mais pas encore débloqué(s) : débloquez-les avant la fin du mois pour qu'ils comptent.") : ''));
+  if (j0f < nJ || freNon.length) B.push('<b>' + L("Frè", "Frais") + ' :</b> ' + (j0f === 0 ? L("frè pa peye yo pa janm tonbe a 0 nan peryòd la. ", "les frais impayés ne sont jamais tombés à 0 sur la période. ") : j0f + " / " + nJ + L(" jou sèlman a 0. ", " jours seulement à 0. "))
+    + (freNon.length ? L("Ranmase frè ", "Encaisser tout de suite les frais de ") + freNon.map(x => esc(x.nom) + ' (' + G(x.fre) + ')').join(", ") + L(" touswit.", ".") : ''));
+  if (vye.length) B.push('<b>' + L("Kapital", "Capital") + ' :</b> ' + G(sumK(vye)) + L(" se ansyen reta (", " d'anciens retards (") + noms(vye) + L(") ki anpeche objektif la rive a 0. Lèt mizandemè ak yon plan peman se priyorite.", ") empêchent l'objectif d'arriver à 0. Mise en demeure et plan de paiement en priorité."));
+  if (nouvoR.length) B.push('<b>' + L("Nouvo reta", "Nouveaux retards") + ' :</b> ' + noms(nouvoR) + ' (' + G(sumK(nouvoR)) + L(") : rekipere yo semèn sa a, avan yo vin ansyen.", ") : à récupérer cette semaine, avant qu'ils ne deviennent anciens."));
+  if (R.fini) B.push('<b>' + L("Pwen fò", "Point fort") + ' :</b> ' + pS + L(" % sik ki fini san penalite", " % des cycles finis sans pénalité") + (R.fini_ant ? L(", kont ", ", contre ") + pA + L(" % mwa anvan an", " % le mois précédent") : '') + '. ' + (pS >= pA ? L("Kontinye konsa.", "Continuez ainsi.") : L("Fòk sa remonte.", "À améliorer.")));
+  h += '<h4>6. ' + L("Pou rès mwa a", "Pour la suite du mois") + '</h4><ul>' + B.map(x => '<li>' + x + '</li>').join("") + '</ul>'
+    + '<div class="nt" style="margin-top:12px">' + L("Kalkile ak tranzaksyon ki anrejistre nan Debloke jiska jodi a.", "Calculé avec les transactions enregistrées dans Debloke à ce jour.") + '</div></div></div>';
+  m.innerHTML = h; wireRapoMM(m);
+}
+function wireRapoMM(m){
+  const rl = () => { S.rm.err = ""; render(); };
+  m.querySelectorAll("[data-rmper]").forEach(b => b.onclick = () => { S.rm.per = b.dataset.rmper; rl(); });
+  m.querySelectorAll("[data-rmm]").forEach(b => b.onclick = () => { const d = addDays(S.rm.mwa + "-15", 30 * +b.dataset.rmm); S.rm.mwa = d.slice(0, 7); rl(); });
+  m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; rl(); });
+  const bk = m.querySelector("[data-rmback]"); if (bk) bk.onclick = () => { S.page = "tablo"; render(); };
+  const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
 }
 
 /* ---------- Tablo pèfòmans : objektif mwa a + anvlòp (kòb ajan an genyen nan men l) ---------- */
@@ -1049,6 +1172,7 @@ function renderTablo(m){
     + '<div class="hero"><div class="tb-score"><svg class="tb-ring" viewBox="0 0 74 74" role="img" aria-label="' + atenn + ' objektif sou ' + T.o.length + '"><circle class="bg" cx="37" cy="37" r="30"/><circle class="fg" cx="37" cy="37" r="30" stroke-dasharray="' + (C * pct / 100) + ' ' + C + '"/><text x="37" y="43" text-anchor="middle">' + atenn + '/' + T.o.length + '</text></svg>'
     + '<div><div class="lbl">' + esc(mwaNon) + ' ' + T.mwa1.slice(0, 4) + ' · jou travay ' + T.jPase + '/' + T.jTot + '</div><div style="font-weight:800;font-size:18px;margin-top:4px">' + (atenn === T.o.length ? "Tout objektif yo atenn 🎉" : atenn + " objektif atenn sou " + T.o.length) + '</div>'
     + '<div class="ft" style="margin-top:4px">Kolekte nan mwa a : ' + htg(T.kolekte) + ' · ' + T.open.length + ' cycle aktif</div></div></div></div>'
+    + '<button class="btn sec" type="button" data-rmopen style="margin:0 0 12px">📄 ' + L("Rapò mi-mwa", "Rapport mi-mois") + '</button>'
     + '<h3>Objektif mwa a</h3>' + T.o.map(kat).join("")
     + (S.tbDet && (S.tbDet === "fre" ? T.freRet : T.kapRet).length ? '<h3>' + (S.tbDet === "fre" ? "Cycle ak frè an reta" : "Cycle ak kapital an reta") + '</h3>' + lis(S.tbDet === "fre" ? T.freRet : T.kapRet) : '')
     + '<h3>Anvlòp jodi a</h3><div class="card tb-list">'
@@ -1062,6 +1186,7 @@ function renderTablo(m){
     + '</div>' + (r.kes < 0 ? '<div class="nt"><b>Atansyon :</b> deblokaj yo depase kòb ou te genyen. Verifye fon finans lan.</div>' : '');
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.tbDet = ""; render(); });
   m.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const k = b.dataset.tb; if (k === "kli") return; S.tbDet = S.tbDet === k ? "" : k; render(); });
+  const ro = m.querySelector("[data-rmopen]"); if (ro) ro.onclick = () => { S.page = "rapomm"; render(); };
   const bo = m.querySelector("[data-tbobj]");
   if (bo) bo.onclick = async e => {
     e.stopPropagation();

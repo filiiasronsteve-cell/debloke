@@ -74,6 +74,8 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Ou ka wè sèlman pwòp rapò pa w.", "Vous ne pouvez voir que votre propre rapport."],
+    ["Peryòd la pa bon.", "Période invalide."],
     ["Fèy wout jodi a", "Feuille de route du jour"],
     ["tout ekip la", "toute l'équipe"],
     ["Frè an reta :", "Frais en retard :"],
