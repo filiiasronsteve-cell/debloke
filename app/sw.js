@@ -3,7 +3,7 @@
 // Kare kat OpenStreetMap yo : kopi sou telefòn nan an premye (zòn ajan an deja gade yo parèt san entènèt).
 // /app/ = pwodiksyon, /ajan/ = tès : kach separe pou yo pa efase youn lòt
 var PFX = self.location.pathname.indexOf("/app/") >= 0 ? "debloke-app-" : "debloke-ajan-";
-var CACHE = PFX + "v27";
+var CACHE = PFX + "v28";
 var FONTS = "debloke-font-v1";
 var TILES = "debloke-kat-v1";
 var FILES = ["./", "index.html", "i18n.js", "manifest.json", "../icon-192.png", "../icon-512.png",

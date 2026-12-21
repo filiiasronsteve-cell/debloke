@@ -376,6 +376,20 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 .kbar .btn{width:auto;margin:0;padding:12px 16px}
 .kret .kamt .money{font-size:18px}
 @media (max-width:767px){ .kact{width:100%;justify-content:flex-end;margin-top:-2px} }
+@media (min-width:768px){
+  /* Kont aktif : yon kont pa liy (kliyan · estati · bouton) */
+  #tBody.tk{display:block}
+  #tBody.tk>.card{margin:0 0 8px}
+  .tk-row{display:flex;align-items:center;gap:16px;padding:10px 14px}
+  .tk-row>.row{flex:1;min-width:0;gap:12px}
+  .tk-row>.row .grow{min-width:0}
+  .tk-row>.row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tk-row>.row>.tag{flex:none;white-space:nowrap}
+  .tk-row>.btns{flex:none;display:flex!important;gap:8px;margin-top:0!important}
+  .tk-row>.btns .btn{white-space:nowrap;width:auto;margin:0;padding:9px 12px!important;font-size:13px!important}
+}
+@media (min-width:1024px){ .tk-row>.row .grow{display:grid;grid-template-columns:minmax(140px,190px) minmax(0,1fr);column-gap:14px;align-items:baseline}
+  .tk-row>.row .grow .name{grid-row:span 2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} }
 @media (min-width:1024px){ .kbar{bottom:16px} main[data-page=kes]{max-width:1000px} }
 .themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .th{border:2px solid var(--line);border-radius:18px;padding:6px;background:var(--card);cursor:pointer;text-align:center;font-weight:800;font-size:13px;color:var(--ink)}
@@ -503,7 +517,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.8 · 21/12/2026";
+const APP_VERSION = "3.9 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1679,6 +1693,7 @@ function renderTranzaksyon(m){
     + '<div class="search"><input id="tQ" type="search" placeholder="🔎 Non, kòd, nimewo kont oswa telefòn…" value="' + esc(S.txQ) + '"></div>'
     + '<div id="tBody"></div>';
   const body = $("#tBody", m);
+  body.classList.toggle("tk", S.txTab === "kont");
   if (S.txTab === "kont") body.innerHTML = renderKontAktif(open, match); else body.innerHTML = renderIstorik(match);
   const i = $("#tQ", m); i.oninput = () => { S.txQ = i.value; const p = i.selectionStart; renderTranzaksyon(m); hydrate(m); const n = $("#tQ", m); n.focus(); try { n.setSelectionRange(p, p); } catch {} };
   m.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.txTab = b.dataset.tab; renderTranzaksyon(m); hydrate(m); });
@@ -1735,7 +1750,7 @@ function renderKontAktif(open, match){
     let hr = ""; if (p) try { hr = new Date(p.h).toLocaleTimeString("fr-HT", { hour: "2-digit", minute: "2-digit" }); } catch {}
     const tag = e.reta ? '<span class="tag err">An reta ' + htg(e.rk) + '</span>' : e.deb ? '<span class="tag n">Pou debloke</span>'
       : p ? '<span class="tag ok">Peye ' + (hr || "jodi a") + '</span>' : e.du ? '<span class="tag warn">Poko peye</span>' : '<span class="tag ok">Ajou</span>';
-    return '<div class="card"><div class="row" data-cycle="' + y.id + '" style="cursor:pointer">' + (c ? avatar(c) : '')
+    return '<div class="card tk-row"><div class="row" data-cycle="' + y.id + '" style="cursor:pointer">' + (c ? avatar(c) : '')
       + '<div class="grow"><div class="name" style="font-size:15px">' + esc(c ? c.prenom + " " + c.nom : "Kliyan") + '</div>'
       + '<div class="sub">' + kodHtml(c && c.code_client, y._local ? "Nouvo cycle" : y.numero, htg(y.frais_journalier) + "/jou") + '</div>'
       + '<div class="sub">Jou ' + (y.jours_consommes || 0) + '/' + y.nb_jours_prevu + ' · fen ' + dmy(y.date_limite) + ' · pou remèt <b class="money">' + htg(rest) + '</b>' + ((mgr || (f.pot === "tout" && c && c.agent_id !== me)) && c && c.agent_id ? ' · 👤 ' + esc(nomAgent(c.agent_id)) : '') + '</div>' + etaSpan(c) + '</div>'
