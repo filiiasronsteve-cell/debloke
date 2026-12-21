@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.2"></script>
+<script src="i18n.js?v=5.3"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -544,7 +544,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.2 · 21/12/2026";
+const APP_VERSION = "5.3 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -599,11 +599,11 @@ const DB = {
 /* ================= ETA ================= */
 const S = {
   session: null, moi: null,          // moi = {user_id, nom, role, telephone}
-  clients: [], comptes: [], cycles: [], tx: [], baremes: [], equipe: [], remplacements: [], avances: [], codeChg: [], appareils: [], valid: [], remises: [], kes: {}, kDate: "", kAg: "", kF: "attente", kSel: [], rOpen: "", filtreAgent: "", rDate: "", rAg: "",
+  clients: [], comptes: [], cycles: [], tx: [], baremes: [], equipe: [], remplacements: [], avances: [], codeChg: [], appareils: [], valid: [], remises: [], svK: [], svO: [], kes: {}, kDate: "", kAg: "", kF: "attente", kSel: [], rOpen: "", filtreAgent: "", rDate: "", rAg: "",
   outbox: [], lastSync: null, online: navigator.onLine, syncing: false, page: "jodi", q: ""
 };
 async function loadState(){
-  for (const k of ["session","moi","clients","comptes","cycles","tx","baremes","lastSync","equipe","remplacements","avances","codeChg","appareils","valid","remises"]) {
+  for (const k of ["session","moi","clients","comptes","cycles","tx","baremes","lastSync","equipe","remplacements","avances","codeChg","appareils","valid","remises","svK","svO"]) {
     const v = await DB.get("kv", k); if (v !== undefined) S[k] = v;
   }
   S.outbox = await DB.all("outbox");
@@ -811,6 +811,11 @@ async function pushOne(it){
       try { return await ins("debloke_cycles", p); }
       catch (e) { if (e.code === "23505") return; throw e; }
     case "cloture": return rpc("debloke_cloturer_cycle", p);
+    case "sv_ouvrir": return rpc("debloke_sv_ouvrir", p);
+    case "sv_op":
+      try { return await ins("debloke_sv_operations", p); }
+      catch (e) { if (e.code === "23505") return; throw e; }
+    case "sv_statut": return rpc("debloke_sv_statut", p);
     case "remplacement":
       try { return await ins("debloke_remplacements", p); }
       catch (e) { if (e.code === "23505") return; throw e; }
@@ -893,6 +898,13 @@ async function pull(){
     S.equipe = eq; S.remplacements = rp; save("equipe"); save("remplacements");
     try { S.appareils = await sel("debloke_appareils", "select=*"); save("appareils"); } catch (e) { console.warn("appareils", e); }
   }
+  try {
+    const [sk, so] = await Promise.all([sel("debloke_v_sv_comptes", "select=*&order=numero.asc"), sel("debloke_sv_operations", "select=*&order=date_operation.desc,capture_le.desc&limit=20000")]);
+    const pd = await DB.all("outbox"), pk = new Set(pd.filter(i => i.kind === "sv_ouvrir" && i.status !== "done").map(i => i.payload.p_id)), po = new Set(pd.filter(i => i.kind === "sv_op" && i.status !== "done").map(i => i.payload.id));
+    S.svK = sk.concat(S.svK.filter(k => k._local && pk.has(k.id) && !sk.some(x => x.id === k.id)));
+    S.svO = so.concat(S.svO.filter(o => o._local && po.has(o.id) && !so.some(x => x.id === o.id)));
+    save("svK"); save("svO");
+  } catch (e) { console.warn("sevis", e); }
   // Kenbe done lokal ki poko pase
   const pend = await DB.all("outbox");
   const pendClients = new Set(pend.filter(i => i.kind === "inscrire").map(i => i.payload.p_id));
@@ -1120,6 +1132,146 @@ function wireRapoMM(m){
   const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
 }
 
+/* ---------- SÈVIS : kanè depo (ADB) ak fon garanti (FDD) ---------- */
+const SV_IN = ["Dépôt", "Constitution", "Renforcement"];
+const SV_T = { depot: ["Dépôt", "Retrait"], fdg: ["Constitution", "Renforcement", "Retour de fonds"] };
+const svNom = t => t === "fdg" ? L("Fon garanti", "Fonds de garantie") : L("Kanè depo", "Carnet de dépôt");
+const svOpL = t => ({ "Dépôt": L("Depo", "Dépôt"), "Retrait": L("Retrè", "Retrait"), "Constitution": L("Konstitisyon", "Constitution"), "Renforcement": L("Ranfòsman", "Renforcement"), "Retour de fonds": L("Retou fon", "Retour de fonds"), "Annulation": L("Anilasyon", "Annulation") }[t] || t);
+const svStL = st => ({ "Actif": L("Aktif", "Actif"), "Suspendu": L("Sispann", "Suspendu"), "Fermé": L("Fèmen", "Fermé") }[st] || st);
+const svCan = () => !!S.moi && ["agent", "manager", "responsable", "admin"].includes(S.moi.role);
+const svCanAnn = () => !!S.moi && ["caisse", "responsable", "admin"].includes(S.moi.role);
+function svCalc(k){
+  const ann = new Set(S.svO.filter(o => o.type === "Annulation").map(o => o.annule_op));
+  const ops = S.svO.filter(o => o.sv_compte_id === k.id).sort((a, b) => String(b.date_operation).localeCompare(String(a.date_operation)) || String(b.capture_le || "").localeCompare(String(a.capture_le || "")));
+  const val = ops.filter(o => o.type !== "Annulation" && !ann.has(o.id));
+  const solde = val.reduce((a, o) => a + (SV_IN.includes(o.type) ? 1 : -1) * +o.montant, 0);
+  const ctrl = solde < 0 ? L("Solde negatif", "Solde négatif") : k.statut === "Fermé" && solde > 0 ? L("Fèmen ak solde", "Fermé avec solde")
+    : k.type === "fdg" && +k.montant_exige > 0 && k.statut === "Actif" && solde < +k.montant_exige ? L("Anba montan egzije a", "Sous le montant exigé")
+    : k.statut === "Actif" && !val.length ? L("San mouvman", "Sans mouvement") : "";
+  return { ops, ann, solde, nb: val.length, last: val[0] && val[0].date_operation, ctrl };
+}
+function svCard(k, avecNom){
+  const c = clientById(k.client_id), x = svCalc(k), but = k.type === "fdg" ? +k.montant_exige : +k.objectif;
+  return '<div class="card" data-svk="' + k.id + '" style="cursor:pointer"><div class="row">' + (avecNom && c ? avatar(c) : '<span style="font-size:24px">' + (k.type === "fdg" ? "🛡️" : "🐷") + '</span>') + '<div class="grow">'
+    + '<div class="name">' + (avecNom && c ? esc(c.prenom + " " + c.nom) : svNom(k.type)) + '</div>'
+    + '<div class="sub">' + esc(k._local ? L("Nouvo kont (ap tann)", "Nouveau compte (en attente)") : k.numero) + (avecNom ? ' · ' + svNom(k.type) : '') + ' · ' + x.nb + L(" operasyon", " opérations") + (x.last ? ' · ' + L("dènye ", "dernière ") + dmy(x.last) : '') + (avecNom && isMgr() && k.agent_id ? ' · ' + esc(nomAgent(k.agent_id)) : '') + '</div>'
+    + '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap"><span class="tag ' + (k.statut === "Actif" ? "ok" : "n") + '">' + svStL(k.statut) + '</span>' + (x.ctrl ? '<span class="tag ' + (/negatif|négatif|solde/i.test(x.ctrl) ? "err" : "warn") + '">' + x.ctrl + '</span>' : '')
+    + (but > 0 ? '<span class="tag n">' + (k.type === "fdg" ? L("Egzije ", "Exigé ") : L("Objektif ", "Objectif ")) + htg(but) + '</span>' : '') + '</div></div>'
+    + '<b style="font-size:17px;color:var(--' + (x.solde > 0 ? "ok" : "muted") + ')">' + htg(x.solde) + '</b></div></div>';
+}
+function svClientHtml(c, kActif){
+  if (isKes()) return '';
+  const ks = S.svK.filter(k => k.client_id === c.id), fdgOuvè = ks.some(k => k.type === "fdg" && k.statut !== "Fermé");
+  return '<div data-notr><h3>' + L("Sèvis", "Services") + '</h3>' + (ks.length ? ks.map(k => svCard(k, false)).join("") : '<div class="sub">' + L("Pa gen kanè depo ni fon garanti.", "Ni carnet de dépôt ni fonds de garantie.") + '</div>')
+    + (svCan() && kActif && !c._local ? '<div class="row" style="gap:8px;margin-top:6px"><button class="btn sec" type="button" data-svnew="depot" data-cl="' + c.id + '" style="margin:0">🐷 ' + L("Ouvri kanè depo", "Ouvrir un carnet") + '</button>'
+      + (fdgOuvè ? '' : '<button class="btn sec" type="button" data-svnew="fdg" data-cl="' + c.id + '" style="margin:0">🛡️ ' + L("Ouvri fon garanti", "Ouvrir le fonds de garantie") + '</button>') + '</div>' : '') + '</div>';
+}
+S.svF = { t: "", f: "tout" };
+function renderSevis(q){
+  const fa = isMgr() ? S.filtreAgent : "";
+  const all = S.svK.filter(k => (!fa || k.agent_id === fa || (clientById(k.client_id) || {}).agent_id === fa)).map(k => ({ k, x: svCalc(k), c: clientById(k.client_id) }));
+  const jodi = today(), dep = all.filter(a => a.k.type === "depot"), fdg = all.filter(a => a.k.type === "fdg");
+  const sm = l => l.reduce((s, a) => s + a.x.solde, 0), opJ = S.svO.filter(o => o.date_operation === jodi && o.type !== "Annulation" && all.some(a => a.k.id === o.sv_compte_id));
+  const kk = (lbl, val, sub, cls) => '<div><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + (sub || "") + '</small></div>';
+  let L2 = all.filter(a => !S.svF.t || a.k.type === S.svF.t);
+  const n = { tout: L2.length, aktif: L2.filter(a => a.k.statut === "Actif").length, solde: L2.filter(a => a.x.solde > 0).length, domi: L2.filter(a => a.x.nb === 0).length, pwoblem: L2.filter(a => a.x.ctrl && a.x.ctrl !== L("San mouvman", "Sans mouvement")).length };
+  const f = S.svF.f;
+  L2 = L2.filter(a => f === "aktif" ? a.k.statut === "Actif" : f === "solde" ? a.x.solde > 0 : f === "domi" ? a.x.nb === 0 : f === "pwoblem" ? (a.x.ctrl && a.x.ctrl !== L("San mouvman", "Sans mouvement")) : true);
+  if (q) L2 = L2.filter(a => ((a.c ? a.c.prenom + " " + a.c.nom + " " + (a.c.code_client || "") + " " + (a.c.telephone || "") : "") + " " + (a.k.numero || "")).toLowerCase().includes(q));
+  L2.sort((a, b) => (a.c ? a.c.nom : "").localeCompare(b.c ? b.c.nom : "") || String(a.k.numero).localeCompare(String(b.k.numero)));
+  return '<div data-notr><div class="rm" style="padding:0;box-shadow:none;background:none"><div class="rm-k">' + kk(L("Kanè depo", "Carnets de dépôt"), G(sm(dep)), dep.filter(a => a.k.statut === "Actif").length + L(" kanè aktif", " carnets actifs"), "ok")
+    + kk(L("Fon garanti", "Fonds de garantie"), G(sm(fdg)), fdg.filter(a => a.k.statut === "Actif").length + L(" kont aktif", " comptes actifs"), "ok")
+    + kk(L("Operasyon jodi a", "Opérations du jour"), opJ.length, G(opJ.reduce((s, o) => s + (SV_IN.includes(o.type) ? 1 : -1) * +o.montant, 0)) + L(" nèt", " net"))
+    + kk(L("Kont ak pwoblèm", "Comptes à problème"), n.pwoblem, L("kontwòl", "contrôle"), n.pwoblem ? "ko" : "ok") + '</div></div>'
+    + (isMgr() && S.equipe.length ? agentPicker("data-ta", fa) : '')
+    + '<div class="chips" style="margin:6px 0">' + [["", L("Tout", "Tous")], ["depot", "🐷 " + L("Depo", "Dépôt")], ["fdg", "🛡️ " + L("Fon garanti", "Fonds de garantie")]].map(x => '<button type="button" class="chip' + (S.svF.t === x[0] ? " sel" : "") + '" data-svt="' + x[0] + '">' + x[1] + '</button>').join("") + '</div>'
+    + '<div class="chips" style="margin-bottom:8px">' + [["tout", L("Tout", "Tous")], ["aktif", L("Aktif", "Actifs")], ["solde", L("Ak solde", "Avec solde")], ["domi", L("San mouvman", "Sans mouvement")], ["pwoblem", L("Pwoblèm", "Problèmes")]].map(x => '<button type="button" class="chip' + (f === x[0] ? " sel" : "") + '" data-svf="' + x[0] + '">' + x[1] + ' (' + n[x[0]] + ')</button>').join("") + '</div>'
+    + (svCan() ? '<div class="sub" style="margin:0 0 8px">' + L("Pou ouvri yon kanè oswa yon fon garanti : louvri fich kliyan an (Kliyan › non li › Sèvis).", "Pour ouvrir un carnet ou un fonds de garantie : ouvrez la fiche de la cliente (Clients › nom › Services).") + '</div>' : '')
+    + (L2.length ? L2.map(a => svCard(a.k, true)).join("") : '<div class="empty">' + L("Pa gen kont sèvis nan filtè sa a.", "Aucun compte de service dans ce filtre.") + '</div>') + '</div>';
+}
+function wireSevis(m){
+  if (!m) return;
+  const re = () => { if (S.page === "tranzaksyon") { const mm = $("#main"); renderTranzaksyon(mm); hydrate(mm); } };
+  m.querySelectorAll("[data-svt]").forEach(b => b.onclick = () => { S.svF.t = b.dataset.svt; re(); });
+  m.querySelectorAll("[data-svf]").forEach(b => b.onclick = () => { S.svF.f = b.dataset.svf; re(); });
+  m.querySelectorAll("[data-svk]").forEach(b => b.onclick = e => { e.stopPropagation(); const k = S.svK.find(x => x.id === b.dataset.svk); if (k) openSvKont(k); });
+  m.querySelectorAll("[data-svnew]").forEach(b => b.onclick = e => { e.stopPropagation(); const c = clientById(b.dataset.cl); if (c) openSvNouvo(c, b.dataset.svnew); });
+}
+function openSvNouvo(c, typ){
+  const k = S.comptes.find(x => x.client_id === c.id && x.statut === "Actif");
+  sheet('<div data-notr><div class="name" style="font-size:18px">' + (typ === "fdg" ? "🛡️ " + L("Ouvri fon garanti", "Ouvrir le fonds de garantie") : "🐷 " + L("Ouvri yon kanè depo", "Ouvrir un carnet de dépôt")) + '</div>'
+    + '<div class="sub">' + esc(c.prenom + " " + c.nom) + (k && !k._local ? ' · ' + esc(k.numero) : '') + '</div>'
+    + fIn("svM", typ === "fdg" ? L("Montan egzije (fakiltatif)", "Montant exigé (facultatif)") : L("Objektif epay (fakiltatif)", "Objectif d'épargne (facultatif)"), "number", "", ' inputmode="numeric" min="0" step="100"')
+    + fIn("svN", L("Nòt (fakiltatif)", "Note (facultative)"), "text", "")
+    + '<div class="sub" style="margin-top:8px">' + (typ === "fdg" ? L("Kòd la ap FDD + nimewo kont kliyan an.", "Le code sera FDD + numéro de compte de la cliente.") : L("Kòd la ap ADB + nimewo kont kliyan an + nimewo kanè a.", "Le code sera ADB + numéro de compte + numéro de carnet.")) + '</div>'
+    + '<button class="btn cta" id="svOk" type="button">' + L("Ouvri kont lan", "Ouvrir le compte") + '</button><button class="btn ghost" id="svNo" type="button">' + L("Anile", "Annuler") + '</button></div>');
+  $("#svNo").onclick = () => openClient(c.id);
+  $("#svOk").onclick = async () => {
+    const id = crypto.randomUUID(), mt = Math.round(Number($("#svM").value || 0)), nt = $("#svN").value.trim();
+    if (mt < 0) return toast(L("Montan an pa bon.", "Montant invalide."), true);
+    await enqueue("sv_ouvrir", { p_id: id, p_client: c.id, p_type: typ, p_montant: mt || null, p_notes: nt || null, p_date: today() }, (typ === "fdg" ? "Fon garanti" : "Kanè depo") + " · " + c.prenom + " " + c.nom);
+    S.svK.push({ id, _local: true, type: typ, client_id: c.id, numero: "", statut: "Actif", agent_id: c.agent_id, montant_exige: typ === "fdg" ? mt : null, objectif: typ === "depot" ? mt : null, date_ouverture: today(), notes: nt });
+    save("svK"); toast(L("Kont lan ouvè ✔", "Compte ouvert ✔")); openClient(c.id);
+  };
+}
+function openSvKont(k){
+  const c = clientById(k.client_id), x = svCalc(k), typs = SV_T[k.type], ok = svCan() && k.statut === "Actif";
+  const but = k.type === "fdg" ? +k.montant_exige : +k.objectif, pc = but > 0 ? Math.min(100, Math.round(100 * x.solde / but)) : 0;
+  const yo = c ? cyclesOfClient(c.id).find(isOpen) : null;
+  sheet('<div data-notr><div class="row">' + (c ? avatar(c) : '') + '<div class="grow"><div class="name" style="font-size:18px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div>'
+    + '<div class="sub">' + svNom(k.type) + ' · ' + esc(k._local ? L("ap tann entènèt", "en attente d'Internet") : k.numero) + ' · ' + svStL(k.statut) + '</div></div></div>'
+    + '<div class="hero" style="margin-top:10px"><div class="lbl">' + (k.type === "fdg" ? L("Fon ki depoze", "Fonds déposés") : L("Solde kanè a", "Solde du carnet")) + '</div><div class="tot">' + Number(x.solde).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + '<small>HTG</small></div>'
+    + (but > 0 ? '<div class="ft">' + (k.type === "fdg" ? L("Egzije ", "Exigé ") : L("Objektif ", "Objectif ")) + htg(but) + ' · ' + pc + ' %</div>' : '') + '</div>'
+    + (x.ctrl ? '<div class="sub" style="color:var(--warn);font-weight:700;margin:6px 0">⚠ ' + x.ctrl + '</div>' : '')
+    + (ok ? '<h3>' + L("Nouvo operasyon", "Nouvelle opération") + '</h3>'
+      + fSel("svT", L("Operasyon", "Opération"), typs.map(t => [t, svOpL(t)]))
+      + fIn("svMt", L("Montan (HTG)", "Montant (HTG)"), "number", "", ' inputmode="numeric" min="1" step="5"')
+      + fIn("svD", L("Dat", "Date"), "date", today(), ' max="' + today() + '"')
+      + fSel("svP", L("Mwayen", "Moyen"), ["Espèces", "MonCash", "NatCash", "Virement bancaire", "Autre"].map(v => [v, v]))
+      + fIn("svR", L("Referans (resi, nimewo tranzaksyon)", "Référence (reçu, n° de transaction)"), "text", "")
+      + fIn("svC", L("Nòt", "Note"), "text", "")
+      + '<button class="btn cta" id="svGo" type="button">' + L("Anrejistre operasyon an", "Enregistrer l'opération") + '</button>' : '')
+    + (isMgr() && !k._local ? '<div class="row" style="gap:8px;margin-top:8px">' + ["Actif", "Suspendu", "Fermé"].filter(st => st !== k.statut).map(st => '<button class="btn ghost" type="button" data-svst="' + st + '" style="margin:0">' + (st === "Actif" ? L("Reaktive", "Réactiver") : st === "Suspendu" ? L("Sispann", "Suspendre") : L("Fèmen kont lan", "Fermer le compte")) + '</button>').join("") + '</div>' : '')
+    + '<h3>' + L("Istwa", "Historique") + ' (' + x.ops.length + ')</h3>'
+    + (x.ops.length ? x.ops.map(o => { const an = x.ann.has(o.id), isA = o.type === "Annulation", sg = isA ? "" : SV_IN.includes(o.type) ? "+" : "−";
+        return '<div class="card" style="' + (an || isA ? "opacity:.6" : "") + '"><div class="row"><div class="grow"><div class="name" style="font-size:15px">' + svOpL(o.type) + (an ? ' <span class="tag n">' + L("anile", "annulée") + '</span>' : '') + (o._local ? ' <span class="tag warn">' + L("ap tann", "en attente") + '</span>' : '') + '</div>'
+          + '<div class="sub">' + dmy(o.date_operation) + ' · ' + esc(o.mode_paiement || "") + (o.reference ? ' · ' + esc(o.reference) : '') + (o.agent_id ? ' · ' + esc(nomAgent(o.agent_id) || "") : '') + (o.commentaire ? ' · ' + esc(o.commentaire) : '') + '</div></div>'
+          + '<b style="color:var(--' + (isA || an ? "muted" : sg === "+" ? "ok" : "err") + ')">' + sg + htg(o.montant) + '</b>'
+          + (svCanAnn() && !isA && !an && !o._local ? '<button class="chip" type="button" data-svann="' + o.id + '" style="margin-left:6px">✖</button>' : '') + '</div></div>'; }).join("") : '<div class="sub">' + L("Poko gen operasyon.", "Pas encore d'opération.") + '</div>')
+    + '</div>', true);
+  const go = $("#svGo");
+  if (go) go.onclick = async () => {
+    const t = $("#svT").value, mt = Math.round(Number($("#svMt").value || 0)), d = $("#svD").value || today();
+    if (!(mt > 0)) return toast(L("Mete yon montan.", "Indiquez un montant."), true);
+    if (d > today()) return toast(L("Dat la pa ka nan fiti.", "La date ne peut pas être future."), true);
+    if (!SV_IN.includes(t) && mt > svCalc(k).solde) return toast(L("Solde a se ", "Le solde est de ") + htg(svCalc(k).solde) + L(" : ou pa ka retire ", " : impossible de retirer ") + htg(mt) + ".", true);
+    if (!await ask({ icon: "check", title: svOpL(t) + " " + htg(mt) + " ?", rows: [[L("Kliyan", "Cliente"), c ? c.prenom + " " + c.nom : "—"], [L("Kont", "Compte"), k.numero || svNom(k.type)], [L("Nouvo solde", "Nouveau solde"), htg(svCalc(k).solde + (SV_IN.includes(t) ? mt : -mt))]], ok: L("Anrejistre", "Enregistrer") })) return;
+    const o = { id: crypto.randomUUID(), sv_compte_id: k.id, type: t, montant: mt, date_operation: d, mode_paiement: $("#svP").value, reference: $("#svR").value.trim() || null, commentaire: $("#svC").value.trim() || null, cycle_id: k.type === "fdg" && yo && !yo._local ? yo.id : null, appareil: "app" };
+    await enqueue("sv_op", o, svOpL(t) + " " + htg(mt) + " · " + (c ? c.prenom + " " + c.nom : ""));
+    S.svO.unshift({ ...o, _local: true, agent_id: S.moi && S.moi.user_id, capture_le: new Date().toISOString() }); save("svO");
+    toast(svOpL(t) + " " + htg(mt) + " ✔"); openSvKont(k);
+  };
+  document.querySelectorAll("[data-svann]").forEach(b => b.onclick = async () => {
+    const o = S.svO.find(z => z.id === b.dataset.svann); if (!o) return;
+    if (!S.online) return toast(L("Fòk ou gen entènèt pou anile.", "Il faut Internet pour annuler."), true);
+    const mot = await ask({ icon: "warn", tone: "danger", title: L("Anile ", "Annuler ") + svOpL(o.type) + " " + htg(o.montant) + " ?", msg: L("Bay rezon an.", "Indiquez le motif."), input: { type: "text", value: "" }, ok: L("Anile operasyon an", "Annuler l'opération") });
+    if (mot === null || mot === undefined) return;
+    if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true);
+    try { await ins("debloke_sv_operations", { id: crypto.randomUUID(), sv_compte_id: k.id, type: "Annulation", montant: o.montant, annule_op: o.id, commentaire: String(mot).trim(), agent_id: S.moi.user_id, appareil: "app" });
+      toast(L("Operasyon an anile ✔", "Opération annulée ✔")); await pull(); const k2 = S.svK.find(z => z.id === k.id); if (k2) openSvKont(k2); }
+    catch (e) { toast(e.message || String(e), true); }
+  });
+  document.querySelectorAll("[data-svst]").forEach(b => b.onclick = async () => {
+    const st = b.dataset.svst;
+    if (!S.online) return toast(L("Fòk ou gen entènèt.", "Il faut Internet."), true);
+    let mot = "";
+    if (st !== "Actif") { mot = await ask({ icon: "warn", title: (st === "Fermé" ? L("Fèmen ", "Fermer ") : L("Sispann ", "Suspendre ")) + k.numero + " ?", msg: L("Bay rezon an.", "Indiquez le motif."), input: { type: "text", value: "" }, ok: L("Konfime", "Confirmer") });
+      if (mot === null || mot === undefined) return; if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true); }
+    try { await rpc("debloke_sv_statut", { p_id: k.id, p_statut: st, p_motif: String(mot).trim() || null }); toast(L("Estati a chanje ✔", "Statut modifié ✔")); await pull(); const k2 = S.svK.find(z => z.id === k.id); if (k2) openSvKont(k2); }
+    catch (e) { toast(e.message || String(e), true); }
+  });
+}
+
 /* ---------- EVALYASYON · RENOUVÈLMAN ---------- */
 const evDone = y => /^Terminé/.test(y.statut);
 const evDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
@@ -1298,7 +1450,7 @@ function finBRH(R, P, Q, B, A, mL){
     bS("A. Activités d'exploitation", 2), bR("", "Intérêts et commissions encaissés", bG(P.fee_rev)), bR("", "Pénalités encaissées", bG(P.pen_rev)), bR("", "Charges payées", bG(-P.exp)), bR("t", "Flux net d'exploitation", bG(rev(P) - (+P.exp || 0))),
     bS("B. Activités de crédit", 2), bR("", "Déblocages de prêts", bG(-P.deb)), bR("", "Restitutions de capital retenues", bG(resRet)),
     Math.abs((+P.res || 0) - resRet) >= 1 ? bR("m", "Restitutions enregistrées " + bG(P.res) + " · écart non retenu", bG(resRet - (+P.res || 0))) : "", bR("t", "Flux net de crédit", bG(resRet - (+P.deb || 0))),
-    bS("C. Activités de financement", 2), bR("", "Apports / retraits de capital", bG(dCapi)), bR("", "Variation dépôts et fonds de garantie des clientes", "0"),
+    bS("C. Activités de financement", 2), bR("", "Apports / retraits de capital", bG(dCapi)), bR("", "Variation dépôts et fonds de garantie des clientes", bG((+B.dep || 0) + (+B.fdg || 0) - (+Ap.dep || 0) - (+Ap.fdg || 0))),
     bR("t", "VARIATION DE LA TRÉSORERIE", bG((+B.cash || 0) - (+Ap.cash || 0))), bR("", "Trésorerie au " + dmy(addDays(P.de, -1)), bG(Ap.cash)), bR("n", "TRÉSORERIE AU " + dmy(P.a), bG(B.cash))]);
   const BK = [["0", "À jour (0 j)", "1 % *", "0,75 % *", "1 % *"], ["1-30", "1 – 30 j", "25 %", "0,75 % *", "1 % *"], ["31-90", "31 – 90 j", "50 %", "1,5 %", "35 %"], ["91-180", "91 – 180 j", "100 %", "20 %", "50 %"], [">180", "> 180 j", "100 %", "50–100 %", "100 %"]];
   const bk = B.buckets || {}, T = { n: 0, cap: 0, pv: 0 };
@@ -1312,7 +1464,7 @@ function finBRH(R, P, Q, B, A, mL){
     + '<li><b>Pénalités</b> : comptées uniquement les jours ouvrés de la cliente (ni dimanche, ni jour de repos).</li>'
     + '<li><b>Provisions</b> : spécifiques 25 % (1–30 j), 50 % (31–90 j), 100 % (&gt; 90 j) sur le capital ; générale 1 % de l\'encours sans retard.</li>'
     + '<li><b>Trésorerie</b> : montant calculé, à rapprocher du solde réel (caisse, MonCash, banque).</li>'
-    + '<li><b>Dépôts et fonds de garantie</b> : à 0 tant que le module Services n\'est pas en ligne.</li>'
+    + '<li><b>Dépôts et fonds de garantie</b> : sommes confiées par les clientes (carnets ADB, fonds FDD), comptées en trésorerie et en dettes envers elles.</li>'
     + '<li><b>Validation</b> : document de travail, à faire valider par un comptable agréé (OCPAH) avant tout dépôt officiel.</li></ul>';
   h += '<h4>' + L("Tèm yo · sa chak liy vle di", "Glossaire") + '</h4>' + finTab([["Produits financiers", "Tout kòb kredi a rapòte : frè (enterè) ak penalite kliyan yo peye."], ["Marge financière", "Produits financiers − charges financières (enterè nou peye)."], ["Charges d'exploitation", "Depans pou fè biznis la mache : komisyon, transpò, kat, lwaye…"], ["Amortissement", "Pati nan pri yon ekipman (telefòn, moto) ou konte chak mwa pandan li sèvi."], ["Résultat brut d'exploitation", "Benefis la anvan risk kliyan an reta yo."], ["Provision spécifique", "Rezèv pou kapital yon kliyan an reta ka fè nou pèdi. Se pa kòb ki soti nan kès."], ["Provision générale 1 %", "Ti rezèv sou kliyan ki a jou yo."], ["Coût du risque", "Total dotasyon nèt pou provizyon + pèt nan mwa a."], ["Report à nouveau", "Benefis ane fiskal ki pase yo ki rete nan DEBLOKE."], ["Résultat de l'exercice", "Benefis depi 1ye oktòb."], ["Hors bilan", "Kòb kliyan yo dwe men ki pa konte kòm byen paske yo poko peye."], ["Flux de trésorerie", "Kijan kès la chanje : kòb ki antre ak kòb ki soti."], ["PAR", "Kapital kliyan an reta / tout kapital deyò."]]
     .map(x => '<tr><td><b>' + esc(x[0]) + '</b></td><td>' + esc(x[1]) + '</td></tr>')) + '</div>';
@@ -1386,7 +1538,7 @@ function finRapoOf(R, P, Q, B, A, mL){
     + '<h4>' + (5 + sec) + '. Notes et méthodes comptables</h4><ol style="margin:4px 0 0 18px;padding:0">'
     + '<li><b>Produits.</b> Les frais sur capital et les pénalités de retard sont comptabilisés à l\'encaissement : seul l\'argent effectivement reçu constitue un produit. Les frais dus mais non payés et les pénalités réclamables sont suivis en mémo, hors résultat et hors bilan.</li>'
     + '<li><b>Portefeuille et provisions.</b> Le capital en circulation est la différence entre les déblocages et les restitutions enregistrés. Les provisions pour créances douteuses sont constituées selon l\'ancienneté du retard de restitution : 25 % de 1 à 30 jours, 50 % de 31 à 90 jours, 100 % au-delà de 90 jours. Les dotations de la période correspondent à la variation des provisions entre deux arrêtés.</li>'
-    + '<li><b>Dépôts et fonds de garantie.</b> Les sommes confiées par les clients sont des dettes envers eux ; elles figurent à 0 tant que le module Services n\'est pas en ligne.</li>'
+    + '<li><b>Dépôts et fonds de garantie.</b> Les sommes confiées par les clientes (carnets de dépôt ADB, fonds de garantie FDD) sont des dettes envers elles ; elles sont comptées en trésorerie et au passif.</li>'
     + '<li><b>Capitaux propres.</b> Le capital DEBLOKE correspond aux apports de fonds propres enregistrés (apports − retraits) jusqu\'à la date d\'arrêté, soit ' + fr(B.capital) + '. Les résultats cumulés intègrent les produits encaissés, les charges et les provisions depuis l\'origine.</li>'
     + '<li><b>Trésorerie.</b> La trésorerie est calculée (capital + encaissements − charges − capital en circulation) et non constatée : tout écart avec la caisse réelle doit être analysé (dépenses non saisies, erreurs de saisie, pertes).</li>'
     + '<li><b>Limites.</b> Le modèle n\'intègre ni impôts, ni amortissements, ni charges financières ; les ajustements et annulations sont traités selon leur affectation (frais, pénalité, fonds).</li></ol>'
@@ -1988,7 +2140,9 @@ function openClient(id){
     + '<h3>Kont</h3>' + (ks.length ? ks.map(k => '<div class="card"><div class="row"><div class="grow name">' + esc(k._local ? "Nouvo kont (ap tann)" : k.numero) + ansTxt(ansKont(k)) + '</div><span class="tag ' + (k.statut === "Actif" ? "ok" : "n") + '">' + esc(k.statut) + '</span></div></div>').join("")
       : '<div class="sub">Pa gen kont.</div><button class="btn" id="cOpen" type="button">Ouvri yon kont Debloke</button>')
     + (kActif && !ys.some(isOpen) ? '<button class="btn" id="cCyc" type="button">➕ Nouvo cycle</button>' : '')
-    + '<h3>Cycle</h3>' + (ys.length ? ys.map(cycleCard).join("") : '<div class="sub">Pa gen cycle.</div>'));
+    + '<h3>Cycle</h3>' + (ys.length ? ys.map(cycleCard).join("") : '<div class="sub">Pa gen cycle.</div>')
+    + svClientHtml(c, kActif));
+  wireSevis($("#sheetBody"));
   const ph = $("#cPh"); if (ph) ph.onchange = () => { const f = ph.files && ph.files[0]; if (f) setClientPhoto(c, f); };
   const g = $("#cGps"); if (g) g.onclick = () => captureGpsFor(c);
   const o = $("#cOpen"); if (o) o.onclick = () => openCompte(c);
@@ -2464,12 +2618,14 @@ function renderTranzaksyon(m){
   const match = (c, y) => !q || ((c ? c.prenom + " " + c.nom + " " + (c.code_client || "") + " " + (c.telephone || "") : "") + " " + (y ? (y.numero || "") + " " + ansCycle(y) + " " + ansKont(kontY(y)) : "")).toLowerCase().includes(q);
   m.innerHTML = '<div class="row" style="margin:4px 0 10px"><h2 class="grow" style="margin:0">Tranzaksyon</h2><button class="btn" id="tNewC" type="button" style="width:auto;margin:0;padding:10px 14px">➕ Nouvo cycle</button></div>'
     + '<div class="chips" style="margin-bottom:8px"><button class="chip' + (S.txTab === "kont" ? " sel" : "") + '" data-tab="kont" type="button">Kont aktif (' + open.length + ')</button>'
-    + '<button class="chip' + (S.txTab === "istorik" ? " sel" : "") + '" data-tab="istorik" type="button">Istorik</button></div>'
+    + '<button class="chip' + (S.txTab === "istorik" ? " sel" : "") + '" data-tab="istorik" type="button">Istorik</button>'
+    + '<button class="chip' + (S.txTab === "sevis" ? " sel" : "") + '" data-tab="sevis" type="button" data-notr>' + L("Sèvis", "Services") + ' (' + S.svK.filter(k => k.statut === "Actif").length + ')</button></div>'
     + '<div class="search"><input id="tQ" type="search" placeholder="🔎 Non, kòd, nimewo kont oswa telefòn…" value="' + esc(S.txQ) + '"></div>'
     + '<div id="tBody"></div>';
   const body = $("#tBody", m);
   body.classList.toggle("tk", S.txTab === "kont");
-  if (S.txTab === "kont") body.innerHTML = renderKontAktif(open, match); else body.innerHTML = renderIstorik(match);
+  if (S.txTab === "kont") body.innerHTML = renderKontAktif(open, match); else if (S.txTab === "sevis") body.innerHTML = renderSevis(q); else body.innerHTML = renderIstorik(match);
+  wireSevis(m);
   const i = $("#tQ", m); i.oninput = () => { S.txQ = i.value; const p = i.selectionStart; renderTranzaksyon(m); hydrate(m); const n = $("#tQ", m); n.focus(); try { n.setSelectionRange(p, p); } catch {} };
   m.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.txTab = b.dataset.tab; renderTranzaksyon(m); hydrate(m); });
   m.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { S.txF[b.dataset.tf] = b.dataset.tv; renderTranzaksyon(m); hydrate(m); });
