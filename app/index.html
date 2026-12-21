@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.9"></script>
+<script src="i18n.js?v=5.10"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -529,6 +529,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
     <button data-p="kes" type="button" id="navKes" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l3 3 5-6"/></svg></span>Validasyon</button>
     <button data-p="fin" type="button" id="navFin" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/><path d="M16 3l-3 3h6z"/></svg></span><span>Finans</span></button>
     <button data-p="eval" type="button" id="navEval"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span><span>Nòt</span></button>
+    <button data-p="fon" type="button" id="navFon" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg></span><span>Fon ajan</span></button>
     <button data-p="rapo" type="button"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>Rapò</button>
     <button data-p="ekip" type="button" id="navEkip" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span>Ekip</button>
     <button data-p="kat" type="button"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/></svg></span>Kat</button>
@@ -545,7 +546,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.9 · 21/12/2026";
+const APP_VERSION = "5.10 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1012,7 +1013,9 @@ function render(){
   const kes = isKes();
   document.querySelectorAll("nav button").forEach(b => { if (["jodi","tablo","kliyan","tranzaksyon","kat","eval"].includes(b.dataset.p)) b.classList.toggle("hidden", kes); });
   $("#navKes").classList.toggle("hidden", !kes);
-  if (kes && !["kes","rapo","senk"].includes(S.page)) S.page = "kes";
+  $("#navFon").classList.toggle("hidden", !(kes || isMgr()));
+  if (S.page === "fon" && !(kes || isMgr())) S.page = "jodi";
+  if (kes && !["kes","fon","rapo","senk"].includes(S.page)) S.page = "kes";
   if ((S.page === "rapomm" || S.page === "anvlopj") && kes) S.page = "kes";
   if (!kes && S.page === "kes") S.page = "jodi";
   document.querySelector("nav").classList.toggle("mgr", isMgr());
@@ -1020,7 +1023,7 @@ function render(){
   if (S.page === "kat" && S.map && document.getElementById("map")) { katRefresh(); return; }   // pa rekonstwi kat la
   if (S.page !== "kat" && S.map) { S.map.remove(); S.map = null; }
   m.dataset.page = S.page;
-  ({ jodi: renderJodi, fin: renderFinans, eval: renderEval, tablo: renderTablo, rapomm: renderRapoMM, anvlopj: renderAnvlopJ, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
+  ({ jodi: renderJodi, fon: renderFon, fin: renderFinans, eval: renderEval, tablo: renderTablo, rapomm: renderRapoMM, anvlopj: renderAnvlopJ, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
   hydrate(m); updateDistances();
 }
 function renderNet(){
@@ -1322,9 +1325,28 @@ function kfClientHtml(c){
 }
 
 /* ---------- Fon finans responsab kès la bay ajan yo pou deblokaj (debloke_avances) ---------- */
+function renderFon(m){
+  if (!S.fDate) S.fDate = today();
+  const d = S.fDate, K = S.kes[d], rr = () => { if (S.page === "fon") render(); };
+  let h = '<div data-notr><div class="row" style="margin:4px 0 6px"><h2 class="grow" style="margin:0">' + L("Fon ajan", "Fonds agents") + '</h2><button class="pill busy" id="fRef" type="button">' + L("Rafrechi", "Actualiser") + '</button></div>'
+    + '<div class="sub" style="margin-bottom:8px">' + L("Kòb kès la bay ajan yo pou yo fè deblokaj. Ajan an konfime l sou telefòn li ; kòb la soti nan Kès prè a otomatikman.", "Argent remis par la caisse aux agents pour leurs déblocages. L'agent confirme sur son téléphone ; le montant sort automatiquement de la Caisse prêt.") + '</div></div>'
+    + rapoDateKes(d) + (S.equipe.length ? agentPicker("data-fag", S.fAg || "", { agentsOnly: true }) : '');
+  if (!K) {
+    m.innerHTML = h + '<div class="empty" data-notr>' + (S.online ? L("Ap chaje…", "Chargement…") : L("Fòk ou gen entènèt.", "Il faut Internet.")) + '</div>';
+    wireDateKes(m, "fDate", rr); m.querySelectorAll("[data-fag]").forEach(b => b.onclick = () => { S.fAg = b.dataset.fag; rr(); });
+    if (S.online) kesLoad(d).then(rr).catch(e => toast(e.message, true));
+    return;
+  }
+  m.innerHTML = h + kesFonHtml(d, K);
+  wireDateKes(m, "fDate", rr); wireKesFon(m);
+  m.querySelectorAll("[data-fag]").forEach(b => b.onclick = () => { S.fAg = b.dataset.fag; rr(); });
+  const rf = $("#fRef", m); if (rf) rf.onclick = async () => { delete S.kes[d]; rr(); };
+}
+
+
 const avStL = st => ({ "En attente": L("Ap tann konfimasyon ajan an", "En attente de confirmation"), "Confirmé": L("Ajan an konfime ✔", "Confirmé par l'agent ✔"), "Contesté": L("Ajan an konteste", "Contesté par l'agent") }[st] || st);
 function kesFonHtml(d, K){
-  const avs = (K.av || []).filter(a => a.statut !== "Annulé" && (!S.kAg || a.agent_id === S.kAg)), tot = avs.reduce((x, a) => x + +a.montant, 0), ok = avs.filter(a => a.statut === "Confirmé").reduce((x, a) => x + +a.montant, 0);
+  const avs = (K.av || []).filter(a => a.statut !== "Annulé" && (!S.fAg || a.agent_id === S.fAg)), tot = avs.reduce((x, a) => x + +a.montant, 0), ok = avs.filter(a => a.statut === "Confirmé").reduce((x, a) => x + +a.montant, 0);
   const pe = d >= addDays(today(), -2);
   return '<div class="card" data-notr style="margin:8px 0 12px;border-left:4px solid var(--brand)"><div class="row"><div class="grow"><div class="name">💵 ' + L("Fon bay ajan yo pou deblokaj", "Fonds remis aux agents pour les déblocages") + '</div><div class="sub">' + dmy(d) + ' · ' + L("total ", "total ") + htg(tot) + (tot ? ' · ' + L("konfime ", "confirmé ") + htg(ok) : '') + '</div></div></div>'
     + (avs.length ? avs.map(a => '<div class="row" style="padding:8px 0;border-top:1px solid var(--line);gap:8px;align-items:center"><div class="grow"><b>' + esc(nomAgent(a.agent_id) || "—") + '</b> · ' + htg(a.montant) + '<div class="sub"><span class="tag ' + (a.statut === "Confirmé" ? "ok" : a.statut === "Contesté" ? "err" : "warn") + '">' + avStL(a.statut) + '</span>' + (a.note ? ' · ' + esc(a.note) : '') + (a.commentaire_agent ? ' · « ' + esc(a.commentaire_agent) + ' »' : '') + '</div></div>'
@@ -1334,13 +1356,13 @@ function kesFonHtml(d, K){
     + '<div class="sub" style="margin-top:6px">' + L("Ajan an resevwa l sou telefòn li pou l konfime. Kòb la soti nan Kès prè a otomatikman.", "L'agent le reçoit sur son téléphone pour confirmer. Le montant sort automatiquement de la Caisse prêt.") + '</div></div>';
 }
 function wireKesFon(m){
-  const d = S.kDate || today(), K = S.kes[d]; if (!K) return;
+  const d = S.fDate || today(), K = S.kes[d]; if (!K) return;
   const done = async (msg) => { toast(msg); delete S.kes[d]; S.kp.data = {}; try { await kesLoad(d); } catch (e) {} render(); };
   const save = async (id, ag, v, note, msg) => { try { await rpc("debloke_avance_saisir", { p_id: id, p_agent: ag, p_date: d, p_montant: v, p_note: note }); await done(msg); } catch (e) { toast(e.message || String(e), true); } };
   const nw = m.querySelector("#kFonNew");
   if (nw) nw.onclick = () => {
     if (!S.online) return toast(L("Fòk ou gen entènèt.", "Il faut Internet."), true);
-    let pick = S.kAg || "";
+    let pick = S.fAg || "";
     sheet('<div data-notr><div class="name" style="font-size:20px">💵 ' + L("Bay kòb yon ajan", "Remettre des fonds à un agent") + '</div><div class="sub">' + L("Pou deblokaj · ", "Pour les déblocages · ") + dmy(d) + '</div>'
       + '<label>' + L("Ajan ki resevwa kòb la *", "Agent qui reçoit les fonds *") + '</label>' + agentPicker("data-kfag", pick, { agentsOnly: true, noAll: true })
       + fIn("kfM", L("Montan (HTG) *", "Montant (HTG) *"), "number", "", ' inputmode="numeric" min="1" step="50"') + fIn("kfN", L("Nòt (fakiltatif)", "Note (facultative)"), "text", "", ' placeholder="' + L("Egz. kès maten", "Ex. : caisse du matin") + '"')
@@ -3589,7 +3611,7 @@ function wireKesRows(m, d, rerender){
 }
 const kesTabs = () => '<div class="chips" style="margin:4px 0 8px" data-notr><button type="button" class="chip' + (S.kesTab !== "pre" ? " sel" : "") + '" data-kestab="val">' + L("Validasyon", "Validation") + '</button><button type="button" class="chip' + (S.kesTab === "pre" ? " sel" : "") + '" data-kestab="pre">' + L("Kès prè", "Caisse prêt") + '</button></div>';
 function renderKes(m){
-  setTimeout(() => { m.querySelectorAll("[data-kestab]").forEach(b => b.onclick = () => { S.kesTab = b.dataset.kestab; render(); }); wireKesFon(m); }, 0);
+  setTimeout(() => { m.querySelectorAll("[data-kestab]").forEach(b => b.onclick = () => { S.kesTab = b.dataset.kestab; render(); }); }, 0);
   if (S.kesTab === "pre") { const rr = () => { if (S.page === "kes" && S.kesTab === "pre") render(); }; m.innerHTML = kesTabs() + renderKesPre(rr); wireKesPre(m, rr); return; }
   if (!S.kDate) S.kDate = today();
   const d = S.kDate, K = S.kes[d];
@@ -3606,7 +3628,6 @@ function renderKes(m){
   const sum = f => all.filter(f).reduce((s, x) => s + Number(x.t.montant), 0), cnt = f => all.filter(f).length;
   html += '<div class="kstat">' + [["attente", "Ap tann"], ["valide", "Valide"], ["rejte", "Rejte / modifye"], ["tout", "Tout"]].map(([k, l]) =>
       '<button type="button" data-kf="' + k + '" class="' + (S.kF === k ? "on " : "") + k + '"><b>' + cnt(grp[k]) + '</b><span>' + l + '</span><small>' + htg(sum(grp[k])) + '</small></button>').join("") + '</div>';
-  html += kesFonHtml(d, K);
   const list = all.filter(grp[S.kF] || grp.attente);
   S.kSel = S.kSel.filter(id => list.some(x => x.t.id === id && x.st === "En attente"));
   const byAg = {}; list.forEach(x => (byAg[x.t.agent_id] = byAg[x.t.agent_id] || []).push(x));
