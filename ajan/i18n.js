@@ -79,6 +79,7 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Ou ka wè sèlman pwòp jounal pa w.", "Vous ne pouvez voir que votre propre journal."],
     ["Kòb nan men w", "Montant en main"],
     ["Anvlòp", "Enveloppe"],
     ["Anvlòp alwe", "Enveloppe allouée"],

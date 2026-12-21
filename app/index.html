@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js"></script>
+<script src="i18n.js?v=4.6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -540,7 +540,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.5 · 21/12/2026";
+const APP_VERSION = "4.6 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -961,7 +961,7 @@ const pendingFor = id => S.outbox.some(i => i.status !== "done" && (i.payload.p_
 
 /* ================= EKRAN ================= */
 function render(){
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("act", b.dataset.p === S.page || (S.page === "nouvo" && b.dataset.p === "kliyan") || (S.page === "rapomm" && b.dataset.p === "tablo") || (S.page === "jodi" && isKes() && b.dataset.p === "kes")));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("act", b.dataset.p === S.page || (S.page === "nouvo" && b.dataset.p === "kliyan") || ((S.page === "rapomm" || S.page === "anvlopj") && b.dataset.p === "tablo") || (S.page === "jodi" && isKes() && b.dataset.p === "kes")));
   const m = $("#main");
   $("#navEkip").classList.toggle("hidden", !isMgr());
   // Responsab kès : sèlman Validasyon, Rapò, Senk (pa gen kliyan, epay, kat)
@@ -969,14 +969,14 @@ function render(){
   document.querySelectorAll("nav button").forEach(b => { if (["jodi","tablo","kliyan","tranzaksyon","kat"].includes(b.dataset.p)) b.classList.toggle("hidden", kes); });
   $("#navKes").classList.toggle("hidden", !kes);
   if (kes && !["kes","rapo","senk"].includes(S.page)) S.page = "kes";
-  if (S.page === "rapomm" && kes) S.page = "kes";
+  if ((S.page === "rapomm" || S.page === "anvlopj") && kes) S.page = "kes";
   if (!kes && S.page === "kes") S.page = "jodi";
   document.querySelector("nav").classList.toggle("mgr", isMgr());
   if (S.page === "ekip" && !isMgr()) S.page = "jodi";
   if (S.page === "kat" && S.map && document.getElementById("map")) { katRefresh(); return; }   // pa rekonstwi kat la
   if (S.page !== "kat" && S.map) { S.map.remove(); S.map = null; }
   m.dataset.page = S.page;
-  ({ jodi: renderJodi, tablo: renderTablo, rapomm: renderRapoMM, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
+  ({ jodi: renderJodi, tablo: renderTablo, rapomm: renderRapoMM, anvlopj: renderAnvlopJ, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
   hydrate(m); updateDistances();
 }
 function renderNet(){
@@ -1109,6 +1109,65 @@ function wireRapoMM(m){
   const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
 }
 
+/* ---------- Jounal anvlòp : chak jou, sa ki rantre / soti, ak kòb nan men ajan an (debloke_anvlop_jounal) ---------- */
+S.aj = { mwa: "", data: {}, err: "", load: "", ouv: "" };
+function renderAnvlopJ(m){
+  const mgr = isMgr();
+  if (mgr && !S.tbAg) { const a = S.equipe.find(p => p.actif !== false && p.role === "agent"); S.tbAg = a ? a.user_id : ""; }
+  const ag = mgr ? S.tbAg : (S.moi && S.moi.user_id);
+  if (!S.aj.mwa) S.aj.mwa = today().slice(0, 7);
+  const m1 = S.aj.mwa + "-01", fen = addDays(addDays(m1, 32).slice(0, 8) + "01", -1), key = ag + "|" + m1, R = S.aj.data[key];
+  const mi = +S.aj.mwa.slice(5, 7) - 1, an = S.aj.mwa.slice(0, 4);
+  let h = '<div class="row" style="margin:4px 0 10px" data-noprint><button class="pill busy" type="button" data-ajback>← ' + L("Tablo", "Tableau") + '</button><div class="grow"></div>'
+    + (R ? '<button class="btn sec" type="button" data-ajprint style="width:auto;margin:0;padding:9px 14px">🖨️ ' + L("Enprime / PDF", "Imprimer / PDF") + '</button>' : '') + '</div>'
+    + (mgr && S.equipe.length ? agentPicker("data-tbag", S.tbAg, { noAll: true, agentsOnly: true }) : '')
+    + '<div data-notr><div class="rm-p" data-noprint><button type="button" class="chip" data-ajm="-1">‹</button><b style="min-width:130px;text-align:center">' + L(MWA_HT[mi], MWA_FR[mi]) + ' ' + an + '</b><button type="button" class="chip" data-ajm="1">›</button></div>';
+  if (!R) {
+    h += '<div class="empty">' + (S.aj.err ? esc(window.tr ? window.tr(S.aj.err) : S.aj.err) : !S.online ? L("Jounal la bezwen entènèt.", "Le journal nécessite Internet.") : L("Ap prepare jounal la…", "Préparation du journal…")) + '</div></div>';
+    m.innerHTML = h; wireAnvlopJ(m);
+    if (S.online && S.aj.load !== key && !S.aj.err) { S.aj.load = key;
+      rpc("debloke_anvlop_jounal", { p_agent: ag, p_debut: m1, p_fin: fen }).then(r => { S.aj.data[key] = r; S.aj.load = ""; if (S.page === "anvlopj") render(); })
+        .catch(e => { S.aj.err = e.message || String(e); S.aj.load = ""; if (S.page === "anvlopj") render(); }); }
+    return;
+  }
+  const J = R.jou || [], MV = R.mouvman || [], E = +R.enveloppe;
+  const tR = J.reduce((a, x) => a + +x.rantre, 0), tS = J.reduce((a, x) => a + +x.soti, 0), dj = J.length ? J[J.length - 1] : null;
+  const k = (lbl, val, cls) => '<div><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b></div>';
+  const hr = t => { try { return new Date(t).toLocaleTimeString("fr-HT", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+  h += '<div class="rm-h"><b>' + L("Jounal anvlòp", "Journal de l'enveloppe") + ' · ' + esc(R.agent || "") + '</b><span>' + dm(R.debut) + ' → ' + dm(R.fin) + ' ' + an + ' · ' + L("anvlòp alwe ", "enveloppe allouée ") + G(E) + '</span></div><div class="rm">'
+    + (E ? '' : '<div class="nt" style="color:var(--err);margin-bottom:6px">' + L("Anvlòp ajan sa a poko fikse : « nan men » kalkile sou 0.", "L'enveloppe de cet agent n'est pas fixée : « en main » est calculé sur 0.") + '</div>')
+    + '<div class="rm-k">' + k(L("Nan men 1ye jou a", "En main au 1er jour"), G(R.ouvri)) + k(L("Total rantre", "Total entrées"), "+ " + G(tR), "ok") + k(L("Total soti", "Total sorties"), "− " + G(tS), "ko")
+    + k(L("Nan men kounye a", "En main maintenant"), G(dj ? dj.nan_men : R.ouvri)) + k(L("Sou mache kounye a", "Sur le marché maintenant"), G(dj ? dj.sou_mache : 0)) + k(L("Mouvman", "Mouvements"), MV.length) + '</div>'
+    + '<div class="nt">' + L("Rantre : kapital kliyan yo remèt. Soti : deblokaj. Nan men = anvlòp alwe − kapital sou mache. Peze yon jou pou wè chak mouvman.", "Entrées : capital remboursé par les clients. Sorties : déblocages. En main = enveloppe allouée − capital sur le marché. Touchez un jour pour voir chaque mouvement.") + '</div>'
+    + '<div class="rm-tw" style="margin-top:8px"><table><tr><th>' + L("Jou", "Jour") + '</th><th class="n">' + L("Rantre", "Entrées") + '</th><th class="n">' + L("Soti", "Sorties") + '</th><th class="n">' + L("Nan men (fen jou)", "En main (fin de jour)") + '</th></tr>';
+  let prev = +R.ouvri;
+  J.forEach(x => {
+    const mv = MV.filter(v => v.d === x.d), on = S.aj.ouv === x.d;
+    if (!mv.length && +x.nan_men === prev) { return; }
+    h += '<tr data-ajd="' + x.d + '" style="cursor:' + (mv.length ? "pointer" : "default") + '"><td>' + (mv.length ? (on ? "▾ " : "▸ ") : "") + dm(x.d) + '</td><td class="n" style="color:var(--ok)">' + (+x.rantre ? "+ " + G(x.rantre) : "—") + '</td><td class="n" style="color:var(--err)">' + (+x.soti ? "− " + G(x.soti) : "—") + '</td><td class="n"><b>' + G(x.nan_men) + '</b></td></tr>';
+    if (on && mv.length) {
+      let bal = prev;
+      h += '<tr><td colspan="4" style="padding:0"><table style="font-size:12.5px;background:var(--card)"><tr><th style="background:var(--tile);color:var(--ink)">' + L("Lè", "Heure") + '</th><th style="background:var(--tile);color:var(--ink)">' + L("Kliyan · cycle", "Client · cycle") + '</th><th class="n" style="background:var(--tile);color:var(--ink)">' + L("Montan", "Montant") + '</th><th class="n" style="background:var(--tile);color:var(--ink)">' + L("Nan anvlòp la apre", "Dans l'enveloppe après") + '</th></tr>'
+        + mv.map(v => { bal += v.sens === "rantre" ? +v.montant : -v.montant;
+            return '<tr><td>' + hr(v.le) + '</td><td>' + esc(v.nom) + '<div class="nt">' + esc(v.numero) + ' · ' + (v.sens === "soti" ? L("Deblokaj", "Déblocage") : v.type === "Ajustement" ? L("Ajisteman", "Ajustement") : L("Remèt kapital", "Remboursement capital")) + '</div></td>'
+              + '<td class="n" style="color:' + (v.sens === "soti" ? "var(--err)" : "var(--ok)") + '">' + (v.sens === "soti" ? "− " : "+ ") + G(v.montant) + '</td><td class="n"><b>' + G(bal) + '</b></td></tr>'; }).join("")
+        + (Math.round(bal) !== Math.round(+x.nan_men) ? '<tr><td></td><td class="nt">' + L("Ajisteman (cycle fèmen)", "Ajustement (cycle clôturé)") + '</td><td class="n">' + G(+x.nan_men - bal) + '</td><td class="n"><b>' + G(x.nan_men) + '</b></td></tr>' : '')
+        + '</table></td></tr>';
+    }
+    prev = +x.nan_men;
+  });
+  h += '</table></div></div></div>';
+  m.innerHTML = h; wireAnvlopJ(m);
+}
+function wireAnvlopJ(m){
+  const rl = () => { S.aj.err = ""; render(); };
+  m.querySelectorAll("[data-ajm]").forEach(b => b.onclick = () => { S.aj.mwa = addDays(S.aj.mwa + "-15", 30 * +b.dataset.ajm).slice(0, 7); S.aj.ouv = ""; rl(); });
+  m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.aj.ouv = ""; rl(); });
+  m.querySelectorAll("[data-ajd]").forEach(b => b.onclick = () => { S.aj.ouv = S.aj.ouv === b.dataset.ajd ? "" : b.dataset.ajd; render(); });
+  const bk = m.querySelector("[data-ajback]"); if (bk) bk.onclick = () => { S.page = "tablo"; render(); };
+  const pr = m.querySelector("[data-ajprint]"); if (pr) pr.onclick = () => window.print();
+}
+
 /* ---------- Tablo pèfòmans : objektif mwa a + anvlòp (kòb ajan an genyen nan men l) ---------- */
 // Anvlòp kapital ajan an : alwe (manager fikse l) · sou mache (kapital deyò) · nan men l (alwe − sou mache)
 const envAjan = ag => { const p = (S.moi && S.moi.user_id === ag ? S.moi : null) || S.equipe.find(x => x.user_id === ag); return p ? Number(p.enveloppe || 0) : 0; };
@@ -1204,10 +1263,12 @@ function renderTablo(m){
           + ln("Anvlòp alwe", htg(V.E))
           + ln("Sou mache (" + V.n + " cycle)", htg(V.M)) + '</div>'
           + '<div class="os" style="margin-top:8px">' + msg + '</div>'
+          + '<button class="btn sec" type="button" data-ajopen style="margin:12px 0 0;padding:10px">📒 ' + L("Jounal anvlòp la", "Journal de l'enveloppe") + '</button>'
           + (mgr && ag ? '<button class="btn sec" type="button" data-tbenv style="margin:12px 0 0;padding:10px">✎ Chanje anvlòp ajan sa a</button>' : '') + '</div>'; })();
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.tbDet = ""; render(); });
   m.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const k = b.dataset.tb; S.tbDet = S.tbDet === k ? "" : k; render(); });
   const ro = m.querySelector("[data-rmopen]"); if (ro) ro.onclick = () => { S.page = "rapomm"; render(); };
+  const ajo = m.querySelector("[data-ajopen]"); if (ajo) ajo.onclick = () => { S.page = "anvlopj"; render(); };
   const be = m.querySelector("[data-tbenv]");
   if (be) be.onclick = async () => {
     if (!S.online) return toast("Fòk ou gen entènèt pou chanje anvlòp la.", true);
