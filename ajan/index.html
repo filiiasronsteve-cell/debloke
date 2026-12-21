@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=4.6"></script>
+<script src="i18n.js?v=4.7"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -435,6 +435,7 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 .fw-l{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .fw-l button{border:1px solid var(--line);background:var(--tile);border-radius:10px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink)}
 .fw-l button b{color:var(--err);margin-left:4px;font-variant-numeric:tabular-nums}
+.fw-m .fw-f{font-weight:700;color:var(--warn)}
 .fw-go{border:0;background:none;color:var(--brand);font:inherit;font-weight:800;font-size:13px;padding:6px 0 0;cursor:pointer}
 .fw-ok{text-align:center;padding:14px 6px 4px;font-weight:800;color:var(--ok)}
 /* Tranzaksyon : filtè kont aktif */
@@ -540,7 +541,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.6 · 21/12/2026";
+const APP_VERSION = "4.7 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1306,8 +1307,12 @@ function feyWout(fa){
   const kapJodi = open.filter(y => y.date_limite === jodi && kapDeyoY(y) > 0);
   const kapNouvo = open.filter(y => kapRetaY(y) && y.date_limite >= addDays(mwa1, -1));
   const kapAnsyen = open.filter(y => kapRetaY(y) && y.date_limite < addDays(mwa1, -1));
-  const freRet = open.filter(y => freAvanY(y) > 0);
-  const freJodi = open.filter(y => deblokeY(y) && jodiKonteY(y) && !peyeJodi.has(y.id) && !(freAvanY(y) > 0));
+  // Yon kliyan parèt yon sèl fwa : cycle ki nan aksyon kapital yo pote frè yo tou (kapital + frè)
+  const deja = new Set(kapJodi.concat(kapNouvo, kapAnsyen).map(y => y.id));
+  const freTout = y => Math.max(0, +y.frais_en_retard);                      // frè dwe jiska jodi a (jodi a ladan l)
+  const kapFre = y => kapDeyoY(y) + freTout(y);
+  const freRet = open.filter(y => !deja.has(y.id) && freAvanY(y) > 0);
+  const freJodi = open.filter(y => !deja.has(y.id) && deblokeY(y) && jodiKonteY(y) && !peyeJodi.has(y.id) && !(freAvanY(y) > 0));
   const kli = S.clients.filter(c => mine(c) && nouvoMwa(c));
   const konte = kli.filter(deblokeKliyan), pokoDeb = kli.filter(c => !deblokeKliyan(c));
   const objK = ag ? objAjan(ag) : 0, rete = Math.max(0, objK - konte.length);
@@ -1319,17 +1324,20 @@ function feyWout(fa){
   const nomsK = l => '<div class="fw-l">' + l.slice(0, 6).map(c => '<button type="button" data-client="' + c.id + '">' + esc(c.prenom + " " + c.nom) + '</button>').join("") + '</div>';
   const A = [];
   const ak = (ton, t, m, lis, go) => A.push('<div class="fw-a ' + ton + '"><div class="fw-n">' + (A.length + 1) + '</div><div class="grow"><div class="fw-t">' + t + '</div><div class="fw-m">' + m + '</div>' + (lis || "") + (go ? '<button type="button" class="fw-go" data-fwgo="' + go + '">Ale fè l →</button>' : '') + '</div></div>');
-  if (kapJodi.length) ak("u", "Rekipere kapital ki rive jodi a", '<b>' + htg(sm(kapJodi, kapDeyoY)) + '</b> · ' + kapJodi.length + ' kliyan', noms(kapJodi, kapDeyoY), "fen");
-  if (kapNouvo.length) ak("u", "Rekipere nouvo reta yo avan yo vin ansyen", '<b>' + htg(sm(kapNouvo, kapDeyoY)) + '</b> kapital · ' + kapNouvo.length + ' kliyan', noms(kapNouvo, kapDeyoY), "reta");
+  const avFre = l => sm(l, freTout) > 0 ? ' · <span class="fw-f">kapital + frè</span>' : '';
+  if (kapJodi.length) ak("u", "Rekipere kapital ki rive jodi a", '<b>' + htg(sm(kapJodi, kapFre)) + '</b> · ' + kapJodi.length + ' kliyan' + avFre(kapJodi), noms(kapJodi, kapFre), "fen");
+  if (kapNouvo.length) ak("u", "Rekipere nouvo reta yo avan yo vin ansyen", '<b>' + htg(sm(kapNouvo, kapFre)) + '</b> · ' + kapNouvo.length + ' kliyan' + avFre(kapNouvo), noms(kapNouvo, kapFre), "reta");
   if (freRet.length) ak("w", "Ranmase frè an reta yo touswit", '<b>' + htg(sm(freRet, freAvanY)) + '</b> · ' + freRet.length + ' kliyan', noms(freRet, freAvanY), "reta");
   if (freJodi.length) ak("", "Kolekte frè jodi a", '<b>' + htg(sm(freJodi, y => +y.frais_journalier)) + '</b> · ' + freJodi.length + ' kliyan poko peye', noms(freJodi, y => +y.frais_journalier), "poko");
-  if (pokoDeb.length) ak("w", "Debloke nouvo kliyan yo pou yo konte nan objektif ou", pokoDeb.length + ' kliyan enskri nan mwa a poko resevwa premye kòb yo', nomsK(pokoDeb), "deb");
-  if (prevu.length) ak("", "Debloke cycle ki pare yo", '<b>' + htg(sm(prevu, y => +y.fonds_debloques)) + '</b> · ' + prevu.length + ' cycle', noms(prevu, y => +y.fonds_debloques), "deb");
+  if (pokoDeb.length || prevu.length) ak(pokoDeb.length ? "w" : "", "Debloke kliyan yo",
+    [pokoDeb.length ? pokoDeb.length + ' nouvo kliyan (pou yo konte nan objektif ou)' : '', prevu.length ? '<b>' + htg(sm(prevu, y => +y.fonds_debloques)) + '</b> · ' + prevu.length + ' cycle pare' : ''].filter(Boolean).join(' · '),
+    (pokoDeb.length ? nomsK(pokoDeb) : '') + (prevu.length ? noms(prevu, y => +y.fonds_debloques) : ''), "deb");
   if (ag && rete > 0) ak("", "Chèche nouvo kliyan", 'Ou bezwen <b>' + rete + '</b> ankò pou objektif mwa a (' + konte.length + ' / ' + objK + ') · apeprè ' + Math.ceil(rete / jRete) + ' pa jou', '', "nouvo");
-  if (kapAnsyen.length) ak("w", "Swiv ansyen reta yo : lèt mizandemè ak plan peman", '<b>' + htg(sm(kapAnsyen, kapDeyoY)) + '</b> · ' + kapAnsyen.length + ' kliyan', noms(kapAnsyen, kapDeyoY), "reta");
+  if (kapAnsyen.length) ak("w", "Swiv ansyen reta yo : lèt mizandemè ak plan peman", '<b>' + htg(sm(kapAnsyen, kapFre)) + '</b> · ' + kapAnsyen.length + ' kliyan' + avFre(kapAnsyen), noms(kapAnsyen, kapFre), "reta");
   // Eta objektif yo
-  const fre0 = !freRet.length, kap0 = !open.some(kapRetaY);
-  const obj = '<div class="fw-obj"><span class="' + (fre0 ? "ok" : "ko") + '">Frè an reta : ' + (fre0 ? "0 ✔" : htg(sm(freRet, freAvanY))) + '</span>'
+  const freRetTout = open.filter(y => freAvanY(y) > 0);              // etikèt anlè a : tout frè an reta yo (menm règ ak Tablo a)
+  const fre0 = !freRetTout.length, kap0 = !open.some(kapRetaY);
+  const obj = '<div class="fw-obj"><span class="' + (fre0 ? "ok" : "ko") + '">Frè an reta : ' + (fre0 ? "0 ✔" : htg(sm(freRetTout, freAvanY))) + '</span>'
     + '<span class="' + (kap0 ? "ok" : "ko") + '">Kapital an reta : ' + (kap0 ? "0 ✔" : htg(sm(open.filter(kapRetaY), kapDeyoY))) + '</span>'
     + (ag ? '<span class="' + (konte.length >= objK ? "ok" : "mid") + '">Nouvo kliyan : ' + konte.length + ' / ' + objK + '</span>' : '') + '</div>';
   return '<div class="fw"><div class="fw-h"><b>Fèy wout jodi a</b><span>' + dmy(jodi) + (mgr ? ' · ' + (ag ? esc(nomAgent(ag)) : "tout ekip la") : '') + '</span></div>' + obj

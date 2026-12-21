@@ -14,6 +14,8 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    [/(\d+) nouvo kliyan \(pou yo konte nan objektif ou\)/g, function (m, n) { return n + (n > 1 ? " nouveaux clients (pour qu'ils comptent dans votre objectif)" : " nouveau client (pour qu'il compte dans votre objectif)"); }],
+    [/(\d+) cycle pare/g, function (m, n) { return n + (n > 1 ? " cycles prêts" : " cycle prêt"); }],
     [/^Sou mache \((\d+) cycle\)$/, function (m, n) { return "Sur le marché (" + n + (n > 1 ? " cycles)" : " cycle)"); }],
     [/^Pou (.+) : kantite kòb li genyen pou l mete sou mache\.$/, "Pour $1 : montant dont il dispose pour mettre sur le marché."],
     [/^Enskri (\d\d\/\d\d\/\d{4}) · premye deblokaj (\d\d\/\d\d\/\d{4})$/, "Inscrit le $1 · 1er déblocage le $2"],
@@ -79,6 +81,8 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Debloke kliyan yo", "Débloquer les clients"],
+    ["kapital + frè", "capital + frais"],
     ["Ou ka wè sèlman pwòp jounal pa w.", "Vous ne pouvez voir que votre propre journal."],
     ["Kòb nan men w", "Montant en main"],
     ["Anvlòp", "Enveloppe"],
