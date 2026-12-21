@@ -14,6 +14,11 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    // Fèy wout jodi a
+    [/(\d+) kliyan poko peye/g, function (m, n) { return n + (n > 1 ? " clients pas encore payés" : " client pas encore payé"); }],
+    [/(\d+) kliyan enskri nan mwa a poko resevwa premye kòb yo/g, function (m, n) { return n + (n > 1 ? " clients inscrits ce mois-ci n'ont pas encore reçu leur premier fonds" : " client inscrit ce mois-ci n'a pas encore reçu son premier fonds"); }],
+    [/ankò pou objektif mwa a \((\d+) \/ (\d+)\) · apeprè (\d+) pa jou/g, "de plus pour l'objectif du mois ($1 / $2) · environ $3 par jour"],
+    [/(\d+) cycle$/g, function (m, n) { return n + (n > 1 ? " cycles" : " cycle"); }],
     // Tranzaksyon : filtè kont aktif
     [/(\d+) \/ (\d+) kliyan peye/g, "$1 / $2 clients payés"],
     [/(\d+) kont an reta/g, function (m, n) { return n + (n > 1 ? " comptes en retard" : " compte en retard"); }],
@@ -68,6 +73,23 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Fèy wout jodi a", "Feuille de route du jour"],
+    ["tout ekip la", "toute l'équipe"],
+    ["Frè an reta :", "Frais en retard :"],
+    ["Kapital an reta :", "Capital en retard :"],
+    ["Nouvo kliyan :", "Nouveaux clients :"],
+    ["Rekipere kapital ki rive jodi a", "Récupérer le capital qui arrive à échéance aujourd'hui"],
+    ["Rekipere nouvo reta yo avan yo vin ansyen", "Récupérer les nouveaux retards avant qu'ils ne deviennent anciens"],
+    ["Ranmase frè an reta yo touswit", "Encaisser tout de suite les frais en retard"],
+    ["Kolekte frè jodi a", "Collecter les frais du jour"],
+    ["Debloke nouvo kliyan yo pou yo konte nan objektif ou", "Débloquer les nouveaux clients pour qu'ils comptent dans votre objectif"],
+    ["Debloke cycle ki pare yo", "Débloquer les cycles prêts"],
+    ["Chèche nouvo kliyan", "Trouver de nouveaux clients"],
+    ["Swiv ansyen reta yo : lèt mizandemè ak plan peman", "Suivre les anciens retards : mise en demeure et plan de paiement"],
+    ["Ale fè l →", "Y aller →"],
+    ["Tout bagay ajou ✔ Kontinye konsa !", "Tout est à jour ✔ Continuez ainsi !"],
+    ["Ou bezwen", "Il vous en faut"],
+    ["kapital", "capital"],
     ["Pou rekipere", "À récupérer"],
     ["pou rekipere", "à récupérer"],
     ["Triye pa", "Trier par"],

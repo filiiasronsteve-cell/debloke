@@ -382,6 +382,24 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 .th.sel{border-color:var(--brand)}
 .th .pv{height:84px;border-radius:12px;position:relative;overflow:hidden;margin-bottom:6px}
 .th .pv i{position:absolute;left:8px;right:8px;border-radius:6px}
+/* Fèy wout jodi a (Akèy) */
+.fw{background:var(--card);border-radius:26px;box-shadow:var(--shadow);padding:16px;margin:0 0 12px}
+.fw-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fw-h b{font-size:18px}.fw-h span{font-size:12.5px;color:var(--muted);font-weight:600}
+.fw-obj{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.fw-obj span{border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}
+.fw-obj .ok{background:var(--ok-soft);color:var(--ok)}.fw-obj .ko{background:var(--err-soft);color:var(--err)}.fw-obj .mid{background:var(--warn-soft);color:var(--warn)}
+.fw-a{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.fw-a:first-of-type{border-top:0}
+.fw-n{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;background:var(--brand-soft);color:var(--brand)}
+.fw-a.u .fw-n{background:var(--err);color:#fff}.fw-a.w .fw-n{background:var(--warn);color:#fff}.fw-a.g .fw-n{background:var(--ok);color:#fff}
+.fw-t{font-weight:800;font-size:15px;line-height:1.3}
+.fw-m{font-size:13px;color:var(--muted);margin-top:2px}.fw-m b{color:var(--ink)}
+.fw-l{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fw-l button{border:1px solid var(--line);background:var(--tile);border-radius:10px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink)}
+.fw-l button b{color:var(--err);margin-left:4px;font-variant-numeric:tabular-nums}
+.fw-go{border:0;background:none;color:var(--brand);font:inherit;font-weight:800;font-size:13px;padding:6px 0 0;cursor:pointer}
+.fw-ok{text-align:center;padding:14px 6px 4px;font-weight:800;color:var(--ok)}
 /* Tranzaksyon : filtè kont aktif */
 .tk-kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
 .tk-kpi .c{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;min-width:0}
@@ -485,7 +503,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.7 · 21/12/2026";
+const APP_VERSION = "3.8 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -892,6 +910,10 @@ const deblokeY = y => +y.fonds_decaisse > 0;
 const freAvanY = y => deblokeY(y) ? Math.max(0, +y.frais_en_retard - (jodiKonteY(y) ? +y.frais_journalier : 0)) : 0;
 const kapDeyoY = y => Math.max(0, +y.fonds_decaisse - (+y.fonds_debloques - +y.fonds_a_restituer));
 const kapRetaY = y => !!(y.date_limite && y.date_limite < today() && kapDeyoY(y) > 0);
+// Nouvo kliyan (kontra) : enskri nan mwa a EPI li resevwa premye kòb li (deblokaj)
+const mwa1Y = () => today().slice(0, 8) + "01";
+const deblokeKliyan = c => cyclesOfClient(c.id).some(deblokeY);
+const nouvoMwa = c => c.date_inscription >= mwa1Y() && c.date_inscription <= today();
 const pendingFor = id => S.outbox.some(i => i.status !== "done" && (i.payload.p_id === id || i.payload.p_client === id || i.payload.id === id));
 
 /* ================= EKRAN ================= */
@@ -961,7 +983,7 @@ function tabloCalc(ag){
   const freAvan = y => Math.max(0, +y.frais_en_retard - (jodiKonte(y) ? +y.frais_journalier : 0));
   const freRet = open.filter(y => +y.fonds_decaisse > 0 && freAvan(y) > 0).map(y => Object.assign({}, y, { fre_avan: freAvan(y) }));
   const kapRet = open.filter(y => y.date_limite && y.date_limite < jodi && deyo(y) > 0).map(y => Object.assign({}, y, { kap_deyo: deyo(y) }));
-  const nouvo = S.clients.filter(c => mine(c) && c.date_inscription >= mwa1 && c.date_inscription <= jodi);
+  const nouvo = S.clients.filter(c => mine(c) && nouvoMwa(c) && deblokeKliyan(c));
   const jPase = jouTravay(mwa1, jodi), jTot = jouTravay(mwa1, mwaFen) || 1, jRete = Math.max(0, jTot - jPase);
   const objK = objAjan(ag);
   const objJodi = objK ? Math.max(1, Math.round(objK * jPase / jTot)) : 0;
@@ -1034,6 +1056,53 @@ function renderTablo(m){
   };
 }
 
+/* ---------- Fèy wout jodi a : sa ajan an dwe fè jodi a, nan lòd priyorite ---------- */
+function feyWout(fa){
+  const me = S.moi && S.moi.user_id, mgr = isMgr(), ag = mgr ? fa : me, jodi = today(), mwa1 = mwa1Y();
+  const mine = c => c && (!ag || c.agent_id === ag);
+  const open = S.cycles.filter(isOpen).filter(y => mine(clientOfCycle(y)));
+  const ann = annuleSet(S.tx), peyeJodi = new Set(S.tx.filter(t => t.type === "Paiement frais" && t.date_operation === jodi && !ann.has(t.id)).map(t => t.cycle_id));
+  const nm = y => { const c = clientOfCycle(y); return c ? c.prenom + " " + c.nom : "Kliyan"; };
+  const sm = (l, f) => l.reduce((a, y) => a + f(y), 0);
+  // Gwoup yo
+  const kapJodi = open.filter(y => y.date_limite === jodi && kapDeyoY(y) > 0);
+  const kapNouvo = open.filter(y => kapRetaY(y) && y.date_limite >= addDays(mwa1, -1));
+  const kapAnsyen = open.filter(y => kapRetaY(y) && y.date_limite < addDays(mwa1, -1));
+  const freRet = open.filter(y => freAvanY(y) > 0);
+  const freJodi = open.filter(y => deblokeY(y) && jodiKonteY(y) && !peyeJodi.has(y.id) && !(freAvanY(y) > 0));
+  const kli = S.clients.filter(c => mine(c) && nouvoMwa(c));
+  const konte = kli.filter(deblokeKliyan), pokoDeb = kli.filter(c => !deblokeKliyan(c));
+  const objK = ag ? objAjan(ag) : 0, rete = Math.max(0, objK - konte.length);
+  const jRete = Math.max(1, jouTravay(jodi, addDays(addDays(mwa1, 32).slice(0, 8) + "01", -1)));
+  const prevu = open.filter(y => !deblokeY(y) && +y.fonds_debloques > 0 && !pokoDeb.some(c => { const cl = clientOfCycle(y); return cl && cl.id === c.id; }));
+  // Lis non yo (6 premye)
+  const noms = (l, f) => '<div class="fw-l">' + l.slice(0, 6).map(y => '<button type="button" data-cycle="' + y.id + '">' + esc(nm(y)) + (f ? '<b>' + htg(f(y)) + '</b>' : '') + '</button>').join("")
+    + (l.length > 6 ? '<button type="button" data-fwgo="tout">+' + (l.length - 6) + '</button>' : '') + '</div>';
+  const nomsK = l => '<div class="fw-l">' + l.slice(0, 6).map(c => '<button type="button" data-client="' + c.id + '">' + esc(c.prenom + " " + c.nom) + '</button>').join("") + '</div>';
+  const A = [];
+  const ak = (ton, t, m, lis, go) => A.push('<div class="fw-a ' + ton + '"><div class="fw-n">' + (A.length + 1) + '</div><div class="grow"><div class="fw-t">' + t + '</div><div class="fw-m">' + m + '</div>' + (lis || "") + (go ? '<button type="button" class="fw-go" data-fwgo="' + go + '">Ale fè l →</button>' : '') + '</div></div>');
+  if (kapJodi.length) ak("u", "Rekipere kapital ki rive jodi a", '<b>' + htg(sm(kapJodi, kapDeyoY)) + '</b> · ' + kapJodi.length + ' kliyan', noms(kapJodi, kapDeyoY), "fen");
+  if (kapNouvo.length) ak("u", "Rekipere nouvo reta yo avan yo vin ansyen", '<b>' + htg(sm(kapNouvo, kapDeyoY)) + '</b> kapital · ' + kapNouvo.length + ' kliyan', noms(kapNouvo, kapDeyoY), "reta");
+  if (freRet.length) ak("w", "Ranmase frè an reta yo touswit", '<b>' + htg(sm(freRet, freAvanY)) + '</b> · ' + freRet.length + ' kliyan', noms(freRet, freAvanY), "reta");
+  if (freJodi.length) ak("", "Kolekte frè jodi a", '<b>' + htg(sm(freJodi, y => +y.frais_journalier)) + '</b> · ' + freJodi.length + ' kliyan poko peye', noms(freJodi, y => +y.frais_journalier), "poko");
+  if (pokoDeb.length) ak("w", "Debloke nouvo kliyan yo pou yo konte nan objektif ou", pokoDeb.length + ' kliyan enskri nan mwa a poko resevwa premye kòb yo', nomsK(pokoDeb), "deb");
+  if (prevu.length) ak("", "Debloke cycle ki pare yo", '<b>' + htg(sm(prevu, y => +y.fonds_debloques)) + '</b> · ' + prevu.length + ' cycle', noms(prevu, y => +y.fonds_debloques), "deb");
+  if (ag && rete > 0) ak("", "Chèche nouvo kliyan", 'Ou bezwen <b>' + rete + '</b> ankò pou objektif mwa a (' + konte.length + ' / ' + objK + ') · apeprè ' + Math.ceil(rete / jRete) + ' pa jou', '', "nouvo");
+  if (kapAnsyen.length) ak("w", "Swiv ansyen reta yo : lèt mizandemè ak plan peman", '<b>' + htg(sm(kapAnsyen, kapDeyoY)) + '</b> · ' + kapAnsyen.length + ' kliyan', noms(kapAnsyen, kapDeyoY), "reta");
+  // Eta objektif yo
+  const fre0 = !freRet.length, kap0 = !open.some(kapRetaY);
+  const obj = '<div class="fw-obj"><span class="' + (fre0 ? "ok" : "ko") + '">Frè an reta : ' + (fre0 ? "0 ✔" : htg(sm(freRet, freAvanY))) + '</span>'
+    + '<span class="' + (kap0 ? "ok" : "ko") + '">Kapital an reta : ' + (kap0 ? "0 ✔" : htg(sm(open.filter(kapRetaY), kapDeyoY))) + '</span>'
+    + (ag ? '<span class="' + (konte.length >= objK ? "ok" : "mid") + '">Nouvo kliyan : ' + konte.length + ' / ' + objK + '</span>' : '') + '</div>';
+  return '<div class="fw"><div class="fw-h"><b>Fèy wout jodi a</b><span>' + dmy(jodi) + (mgr ? ' · ' + (ag ? esc(nomAgent(ag)) : "tout ekip la") : '') + '</span></div>' + obj
+    + (A.length ? A.join("") : '<div class="fw-ok">Tout bagay ajou ✔ Kontinye konsa !</div>') + '</div>';
+}
+function wireFeyWout(m){
+  m.querySelectorAll("[data-fwgo]").forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.fwgo;
+    if (g === "nouvo") { S.page = "nouvo"; return render(); }
+    S.page = "tranzaksyon"; S.txTab = "kont"; S.tkF.st = g === "fen" ? "tout" : g; S.tkF.sort = g === "fen" ? "fen" : "prio"; render(); });
+}
+
 function renderJodi(m){
   const fa = isMgr() ? S.filtreAgent : "";
   const open = S.cycles.filter(isOpen).filter(y => { if (!fa) return true; const c = clientOfCycle(y); return c && c.agent_id === fa; });
@@ -1045,7 +1114,7 @@ function renderJodi(m){
   const sum = typ => kolekte.filter(t => t.type === typ).reduce((s, t) => s + Number(t.montant), 0);
   const nb = n => Number(n || 0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ");
   const fre = sum("Paiement frais") + sum("Pénalité"), rem = sum("Restitution du fonds"), deb = sum("Déblocage du fonds");
-  m.innerHTML = codeChgBanner() + '<div class="hero"><div class="lbl">' + (isMgr() ? (fa ? "Kolekte " + esc(nomAgent(fa)) : "Kolekte ekip la") : "Kolekte jodi a") + ' · ' + dmy(today()) + '</div>'
+  m.innerHTML = codeChgBanner() + (isKes() ? '' : feyWout(fa)) + '<div class="hero"><div class="lbl">' + (isMgr() ? (fa ? "Kolekte " + esc(nomAgent(fa)) : "Kolekte ekip la") : "Kolekte jodi a") + ' · ' + dmy(today()) + '</div>'
     + '<div class="tot">' + nb(fre + rem) + '<small>HTG</small></div>'
     + '<div class="tiles"><div class="tile"><span>Frè</span><b>' + nb(fre) + '</b></div>'
     + '<div class="tile"><span>Remèt</span><b>' + nb(rem) + '</b></div>'
@@ -1056,7 +1125,8 @@ function renderJodi(m){
     + (open.length ? open.map(cycleCard).join("") : '<div class="empty">Pa gen cycle aktif. Senkronize lè w gen entènèt.</div>')
     + (sansGps.length ? '<h3>📍 Pozisyon biznis pou anrejistre (' + sansGps.length + ')</h3>'
       + sansGps.map(c => '<div class="card" data-client="' + c.id + '"><div class="row">' + avatar(c) + '<div class="grow"><div class="name">' + esc(c.prenom + " " + c.nom) + '</div><div class="sub">' + esc(c.localisation || c.activite || "") + '</div></div><span class="tag warn">GPS</span></div></div>').join("") : "");
-  m.querySelectorAll("[data-fa]").forEach(b => b.onclick = () => { S.filtreAgent = b.dataset.fa; renderJodi(m); });
+  m.querySelectorAll("[data-fa]").forEach(b => b.onclick = () => { S.filtreAgent = b.dataset.fa; render(); });
+  wireFeyWout(m);
   wireCodeChg(m);
 }
 
