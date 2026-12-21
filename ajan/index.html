@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=4.7"></script>
+<script src="i18n.js?v=4.9"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -541,7 +541,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.7 · 21/12/2026";
+const APP_VERSION = "4.9 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -755,11 +755,11 @@ function distM(a, b){ const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.l
   const h = Math.sin(dLa/2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo/2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); }
 
 /* ================= OUTBOX (operasyon k ap tann) ================= */
-async function enqueue(kind, payload, label){
+async function enqueue(kind, payload, label, opts){
   const item = { kind, payload, label, created: new Date().toISOString(), status: "pending", error: null, user_id: S.moi && S.moi.user_id };
   item.seq = await DB.set("outbox", undefined, item);
   S.outbox.push(item); renderBadge();
-  if (S.online) sync();
+  if (S.online && !(opts && opts.noSync)) sync();
   return item;
 }
 
@@ -797,6 +797,7 @@ async function pushOne(it){
       return r;
     }
     case "gps": return rpc("debloke_enregistrer_gps_commerce", p);
+    case "client_photo": return rpc("debloke_client_photo", p);
     case "tx":
       try { return await ins("debloke_transactions", p); }
       catch (e) { if (e.code === "23505") return; throw e; }      // deja voye
@@ -848,6 +849,7 @@ async function sync(manual){
     else if (manual) toast(e.message, true);
   } finally {
     S.outbox = await DB.all("outbox"); S.syncing = false; renderNet(); renderBadge(); render();
+    if (S.online && S.session && S.outbox.some(i => i.status === "pending")) setTimeout(() => sync(), 300);   // operasyon ki antre pandan senk la
   }
 }
 
@@ -896,6 +898,8 @@ async function pull(){
   const pendClot = new Map(pend.filter(i => i.kind === "cloture").map(i => [i.payload.p_cycle, i.payload.p_date_fin]));
   const pendTx = new Set(pend.filter(i => i.kind === "tx").map(i => i.payload.id));
   S.clients = clients.concat(S.clients.filter(c => c._local && pendClients.has(c.id) && !clients.some(x => x.id === c.id)));
+  // Foto ki poko pase sou fich la : kenbe chemen lokal la
+  pend.filter(i => i.kind === "client_photo").forEach(i => { const c = S.clients.find(x => x.id === i.payload.p_client); if (c) c.photo_path = i.payload.p_path; });
   S.comptes = comptes.concat(S.comptes.filter(c => c._local && pendComptes.has(c.id) && !comptes.some(x => x.id === c.id)));
   S.cycles = cycles.concat(S.cycles.filter(y => y._local && pendCycles.has(y.id) && !cycles.some(x => x.id === y.id)));
   S.cycles.forEach(y => { if (pendClot.has(y.id) && isOpen(y)) { y.statut = "Terminé"; y._closing = true; } });
@@ -1495,7 +1499,9 @@ function openClient(id){
   const ks = comptesOf(id), ys = cyclesOfClient(id), kActif = ks.find(k => k.statut === "Actif");
   const gps = c.gps_statut === "Capturé" || c._gpsPending;
   const yo = ys.find(isOpen);
-  sheet('<div class="prof">' + avatar(c, true) + '<div class="name">' + esc(c.prenom + " " + c.nom) + '</div>'
+  sheet('<div class="prof">' + avatar(c, true)
+    + (!isKes() && S.moi && S.moi.role !== "analyste" ? '<label class="pill busy" style="cursor:pointer;margin:6px 0 2px;display:inline-block" data-notr>📷 ' + (photoRef(c) ? L("Chanje foto a", "Changer la photo") : L("Ajoute yon foto", "Ajouter une photo")) + '<input id="cPh" type="file" accept="image/*" capture="environment" class="hidden"></label>' : '')
+    + '<div class="name">' + esc(c.prenom + " " + c.nom) + '</div>'
     + '<div class="sub">' + kodHtml(c.code_client, c.telephone) + (c.activite ? ' · ' + esc(c.activite) : '') + '</div>'
     + (S.codeChg.some(x => x.client_id === c.id) ? '<div class="sub" style="color:var(--err);font-weight:700;margin-top:4px">Ansyen kòd : <s>' + esc(S.codeChg.find(x => x.client_id === c.id).ancien_code) + '</s> · korije kat la</div>' : '')
     + (c._local ? '<span class="tag n" style="margin-top:6px">Ap tann entènèt</span>' : '') + '</div>'
@@ -1514,6 +1520,7 @@ function openClient(id){
       : '<div class="sub">Pa gen kont.</div><button class="btn" id="cOpen" type="button">Ouvri yon kont Debloke</button>')
     + (kActif && !ys.some(isOpen) ? '<button class="btn" id="cCyc" type="button">➕ Nouvo cycle</button>' : '')
     + '<h3>Cycle</h3>' + (ys.length ? ys.map(cycleCard).join("") : '<div class="sub">Pa gen cycle.</div>'));
+  const ph = $("#cPh"); if (ph) ph.onchange = () => { const f = ph.files && ph.files[0]; if (f) setClientPhoto(c, f); };
   const g = $("#cGps"); if (g) g.onclick = () => captureGpsFor(c);
   const o = $("#cOpen"); if (o) o.onclick = () => openCompte(c);
   const n = $("#cCyc"); if (n) n.onclick = () => openNewCycle(c, kActif);
@@ -1564,10 +1571,77 @@ function openCycle(id){
       + '<button class="btn sec" data-op="Pénalité" type="button">Penalite</button></div>'
       + '<button class="btn ghost" id="yOff" type="button">📅 Kliyan an p ap la yon jou</button>'
       + '<button class="btn ghost" id="yClose" type="button">✅ Fèmen cycle la (kliyan an fini)</button>' : '')
+    + (isMgr() && !y._local ? '<div class="btns" style="grid-template-columns:1fr ' + (S.tx.some(t => t.cycle_id === y.id && t.type !== "Annulation") ? "" : "1fr") + ';margin-top:10px" data-notr>'
+      + '<button class="btn ghost" id="yEdit" type="button">✎ ' + L("Modifye cycle la", "Modifier le cycle") + '</button>'
+      + (S.tx.some(t => t.cycle_id === y.id && t.type !== "Annulation") || y.statut === "Annulé" ? '' : '<button class="btn ghost" id="yAnn" type="button" style="color:var(--err)">✖ ' + L("Anile cycle la", "Annuler le cycle") + '</button>') + '</div>' : '')
     + '<h3>Dènye operasyon</h3>' + (hist.length ? hist.map(t => '<div class="row sub" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">' + dmy(t.date_operation) + ' · ' + esc(t.type) + (t._local ? ' · <b>ap tann</b>' : '') + '</span><span class="money">' + htg(t.montant) + '</span></div>').join("") : '<div class="sub">Okenn.</div>'));
   document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => openOp(y, b.dataset.op));
   const o = $("#yOff"); if (o) o.onclick = () => openOff(y);
   const cl = $("#yClose"); if (cl) cl.onclick = () => closeCycle(y);
+  const ed = $("#yEdit"); if (ed) ed.onclick = () => openCycleEdit(y);
+  const an = $("#yAnn"); if (an) an.onclick = () => annuleCycle(y);
+}
+
+/* ---------- Foto kliyan apre enskripsyon (mache san entènèt : li pati ak lòt operasyon yo) ---------- */
+async function setClientPhoto(c, file){
+  try {
+    const blob = await compressImage(file);
+    const path = "clients/" + c.id + "-" + Date.now().toString(36) + ".jpg", key = "cp-" + c.id + "-" + Date.now();
+    await DB.set("photos", key, blob); await DB.set("photos", "p:" + path, blob);
+    await enqueue("photo", { key, path }, "Foto " + c.prenom + " " + c.nom, { noSync: true });
+    await enqueue("client_photo", { p_client: c.id, p_path: path }, "Foto fich " + c.prenom + " " + c.nom);
+    c.photo_path = path; delete c._photo; save("clients"); PH.delete("dbk:" + path);
+    toast(L("Foto a anrejistre ✔", "Photo enregistrée ✔")); openClient(c.id); render();
+  } catch (e) { toast(e.message || String(e), true); }
+}
+
+/* ---------- Modifye / anile yon cycle (manager · responsable · admin, bezwen entènèt) ---------- */
+const JOU_NON = () => window.LANG === "fr" ? ["Di", "Lu", "Ma", "Me", "Je", "Ve", "Sa"] : ["Di", "Le", "Ma", "Mè", "Je", "Va", "Sa"];
+const ST_CY = ["Prévu", "Actif", "En retard", "Incident", "Terminé", "Terminé avec écart", "Annulé"];
+function openCycleEdit(y){
+  if (!S.online) return toast(L("Fòk ou gen entènèt pou modifye yon cycle.", "Il faut Internet pour modifier un cycle."), true);
+  const adm = S.moi && S.moi.role === "admin", c = clientOfCycle(y), rep = (y.jours_repos || []).map(Number);
+  const inp = (id, lbl, val, typ, extra) => '<label class="sub" for="' + id + '" style="display:block;margin-top:10px;font-weight:700">' + lbl + '</label><input id="' + id + '" type="' + (typ || "text") + '" value="' + esc(val == null ? "" : String(val)) + '"' + (extra || "") + '>';
+  sheet('<div data-notr><div class="name" style="font-size:19px">✎ ' + L("Modifye cycle", "Modifier le cycle") + ' ' + esc(y.numero) + '</div><div class="sub">' + esc(c ? c.prenom + " " + c.nom : "") + '</div>'
+    + inp("eDeb", L("Dat kòmansman", "Date de début"), y.date_debut, "date")
+    + inp("eJou", L("Kantite jou (1–31)", "Nombre de jours (1–31)"), y.nb_jours_prevu, "number", ' min="1" max="31" inputmode="numeric"')
+    + '<div class="sub" style="margin-top:10px;font-weight:700">' + L("Jou repo", "Jours de repos") + '</div><div class="chips">' + JOU_NON().map((j, i) => '<label class="chip' + (rep.includes(i) ? " sel" : "") + '" style="padding:6px 10px"><input type="checkbox" data-erep="' + i + '"' + (rep.includes(i) ? " checked" : "") + ' style="margin-right:4px">' + j + '</label>').join("") + '</div>'
+    + '<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="eDim"' + (y.dimanches_exclus !== false ? " checked" : "") + '> ' + L("Dimanch pa konte", "Dimanches exclus") + '</label>'
+    + inp("eProl", L("Pwolonje jiska", "Prolongé jusqu'au"), y.prolonge_jusqu_au, "date") + inp("eProlM", L("Rezon pwolongasyon", "Motif de prolongation"), y.motif_prolongation)
+    + '<label class="sub" for="eSt" style="display:block;margin-top:10px;font-weight:700">' + L("Estati", "Statut") + '</label><select id="eSt" style="width:100%;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit">' + ST_CY.map(x => '<option' + (x === y.statut ? " selected" : "") + '>' + x + '</option>').join("") + '</select>'
+    + inp("eFin", L("Dat fen reyèl", "Date de fin réelle"), y.date_fin_reelle, "date")
+    + inp("eFre", L("Frè pa jou (HTG)", "Frais par jour (HTG)") + (adm ? "" : " · " + L("admin sèlman", "admin seulement")), y.frais_journalier, "number", adm ? ' inputmode="numeric"' : ' disabled')
+    + inp("eFon", L("Montan cycle la (HTG)", "Montant du cycle (HTG)") + (adm ? "" : " · " + L("admin sèlman", "admin seulement")), y.fonds_debloques, "number", adm ? ' inputmode="numeric"' : ' disabled')
+    + inp("eKom", L("Kòmantè", "Commentaire"), y.commentaire)
+    + inp("eMot", L("Rezon modifikasyon an *", "Motif de la modification *"), "", "text", ' placeholder="' + L("Egz. erè nan dat la", "Ex. : erreur de date") + '"')
+    + '<button class="btn" id="eOk" type="button" style="margin-top:14px">' + L("Anrejistre modifikasyon yo", "Enregistrer les modifications") + '</button>'
+    + '<button class="btn ghost" id="eNo" type="button">' + L("Anile", "Annuler") + '</button></div>', true);
+  document.querySelectorAll("[data-erep]").forEach(b => b.onchange = () => b.parentElement.classList.toggle("sel", b.checked));
+  $("#eNo").onclick = () => openCycle(y.id);
+  $("#eOk").onclick = async () => {
+    const v = id => $("#" + id).value.trim(), p = {};
+    const set = (k, nv, ov) => { if (String(nv ?? "") !== String(ov ?? "")) p[k] = nv; };
+    set("date_debut", v("eDeb"), y.date_debut); set("nb_jours_prevu", v("eJou") ? +v("eJou") : "", y.nb_jours_prevu);
+    const nr = [...document.querySelectorAll("[data-erep]")].filter(b => b.checked).map(b => +b.dataset.erep);
+    if (nr.join(",") !== rep.slice().sort().join(",")) p.jours_repos = nr;
+    if ($("#eDim").checked !== (y.dimanches_exclus !== false)) p.dimanches_exclus = $("#eDim").checked;
+    set("prolonge_jusqu_au", v("eProl"), y.prolonge_jusqu_au); set("motif_prolongation", v("eProlM"), y.motif_prolongation);
+    set("statut", $("#eSt").value, y.statut); set("date_fin_reelle", v("eFin"), y.date_fin_reelle); set("commentaire", v("eKom"), y.commentaire);
+    if (adm) { set("frais_journalier", v("eFre") ? +v("eFre") : "", +y.frais_journalier); set("fonds_debloques", v("eFon") ? +v("eFon") : "", +y.fonds_debloques); }
+    if (!Object.keys(p).length) return toast(L("Ou pa chanje anyen.", "Aucune modification."), true);
+    if (v("eMot").length < 3) return toast(L("Bay rezon modifikasyon an.", "Indiquez le motif de la modification."), true);
+    $("#eOk").disabled = true;
+    try { await rpc("debloke_cycle_modifier", { p_cycle: y.id, p, p_motif: v("eMot") }); toast(L("Cycle la modifye ✔", "Cycle modifié ✔")); await pull(); render(); openCycle(y.id); }
+    catch (e) { $("#eOk").disabled = false; toast(e.message || String(e), true); }
+  };
+}
+async function annuleCycle(y){
+  if (!S.online) return toast(L("Fòk ou gen entènèt pou anile yon cycle.", "Il faut Internet pour annuler un cycle."), true);
+  const mot = await ask({ icon: "warn", tone: "danger", title: L("Anile cycle ", "Annuler le cycle ") + y.numero + " ?", msg: L("Cycle la ap make « Annulé ». Bay rezon an.", "Le cycle sera marqué « Annulé ». Indiquez le motif."), input: { type: "text", value: "" }, ok: L("Anile cycle la", "Annuler le cycle") });
+  if (mot === null || mot === undefined) return;
+  if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true);
+  try { await rpc("debloke_cycle_modifier", { p_cycle: y.id, p: { statut: "Annulé" }, p_motif: String(mot).trim() }); toast(L("Cycle la anile ✔", "Cycle annulé ✔")); await pull(); closeSheet(); render(); }
+  catch (e) { toast(e.message || String(e), true); }
 }
 
 async function closeCycle(y){

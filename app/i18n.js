@@ -14,6 +14,7 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    [/Cycle sa a gen (\d+) tranzaksyon : anile tranzaksyon yo anvan \(Kès\) oswa fèmen cycle la\./g, "Ce cycle a $1 transaction(s) : annulez-les d'abord (Caisse) ou clôturez le cycle."],
     [/(\d+) nouvo kliyan \(pou yo konte nan objektif ou\)/g, function (m, n) { return n + (n > 1 ? " nouveaux clients (pour qu'ils comptent dans votre objectif)" : " nouveau client (pour qu'il compte dans votre objectif)"); }],
     [/(\d+) cycle pare/g, function (m, n) { return n + (n > 1 ? " cycles prêts" : " cycle prêt"); }],
     [/^Sou mache \((\d+) cycle\)$/, function (m, n) { return "Sur le marché (" + n + (n > 1 ? " cycles)" : " cycle)"); }],
@@ -81,6 +82,10 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Se manager, responsable oswa admin sèlman ki ka modifye yon cycle.", "Seul un manager, un responsable ou un admin peut modifier un cycle."],
+    ["Se admin sèlman ki ka chanje frè a oswa montan an.", "Seul un admin peut modifier les frais ou le montant."],
+    ["Kantite jou a dwe ant 1 ak 31.", "Le nombre de jours doit être entre 1 et 31."],
+    ["Chemen foto a pa bon.", "Chemin de photo invalide."],
     ["Debloke kliyan yo", "Débloquer les clients"],
     ["kapital + frè", "capital + frais"],
     ["Ou ka wè sèlman pwòp jounal pa w.", "Vous ne pouvez voir que votre propre journal."],
