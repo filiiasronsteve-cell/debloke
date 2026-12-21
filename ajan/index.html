@@ -1736,7 +1736,7 @@ function renderRapo(m){
   };
 }
 
-/* Kòd kliyan kreye sou telefòn nan (menm fòma ak Bwat Sekrem : LM-Q47RX) pou l parèt menm san entènèt */
+/* Kòd kliyan kreye sou telefòn nan (fòma : LM-Q47RX) pou l parèt menm san entènèt */
 function genCodeClient(p, n){
   const ini = s => (String(s || "").normalize("NFD").replace(/[^A-Za-z]/g, "")[0] || "X").toUpperCase();
   const A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", used = new Set(S.clients.map(c => c.code_client));
