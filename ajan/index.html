@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.1"></script>
+<script src="i18n.js?v=5.2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -527,6 +527,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
     <button data-p="tranzaksyon" type="button"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></span><span class="lg">Tranzaksyon</span><span class="sh">Tranz.</span></button>
     <button data-p="kes" type="button" id="navKes" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l3 3 5-6"/></svg></span>Validasyon</button>
     <button data-p="fin" type="button" id="navFin" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/><path d="M16 3l-3 3h6z"/></svg></span><span>Finans</span></button>
+    <button data-p="eval" type="button" id="navEval"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span><span>Nòt</span></button>
     <button data-p="rapo" type="button"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>Rapò</button>
     <button data-p="ekip" type="button" id="navEkip" class="hidden"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span>Ekip</button>
     <button data-p="kat" type="button"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/></svg></span>Kat</button>
@@ -543,7 +544,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.1 · 21/12/2026";
+const APP_VERSION = "5.2 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -860,7 +861,7 @@ async function pull(){
     sel("debloke_personnel", "select=user_id,nom,role,telephone,objectif_clients,enveloppe&user_id=eq." + S.session.user_id),
     sel("debloke_v_clients", "select=*&order=nom.asc"),
     sel("debloke_comptes", "select=id,numero,numero_ancien,client_id,statut,limite_autorisee,date_ouverture&order=date_ouverture.desc"),
-    sel("debloke_v_cycles", "select=*&statut=not.in.(Annulé)&order=date_debut.desc&limit=500"),
+    sel("debloke_v_cycles", "select=*&statut=not.in.(Annulé)&order=date_debut.desc&limit=5000"),
     sel("debloke_baremes_frais", "select=frais_journalier&actif=eq.true&order=frais_journalier.asc")
   ]);
   const ids = cycles.filter(c => !/Terminé/.test(c.statut) || c.date_debut >= addDays(today(), -30)).map(c => c.id);
@@ -976,7 +977,7 @@ function render(){
   if (S.page === "fin" && !finOk) S.page = "jodi";
   // Responsab kès : sèlman Validasyon, Rapò, Senk (pa gen kliyan, epay, kat)
   const kes = isKes();
-  document.querySelectorAll("nav button").forEach(b => { if (["jodi","tablo","kliyan","tranzaksyon","kat"].includes(b.dataset.p)) b.classList.toggle("hidden", kes); });
+  document.querySelectorAll("nav button").forEach(b => { if (["jodi","tablo","kliyan","tranzaksyon","kat","eval"].includes(b.dataset.p)) b.classList.toggle("hidden", kes); });
   $("#navKes").classList.toggle("hidden", !kes);
   if (kes && !["kes","rapo","senk"].includes(S.page)) S.page = "kes";
   if ((S.page === "rapomm" || S.page === "anvlopj") && kes) S.page = "kes";
@@ -986,7 +987,7 @@ function render(){
   if (S.page === "kat" && S.map && document.getElementById("map")) { katRefresh(); return; }   // pa rekonstwi kat la
   if (S.page !== "kat" && S.map) { S.map.remove(); S.map = null; }
   m.dataset.page = S.page;
-  ({ jodi: renderJodi, fin: renderFinans, tablo: renderTablo, rapomm: renderRapoMM, anvlopj: renderAnvlopJ, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
+  ({ jodi: renderJodi, fin: renderFinans, eval: renderEval, tablo: renderTablo, rapomm: renderRapoMM, anvlopj: renderAnvlopJ, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
   hydrate(m); updateDistances();
 }
 function renderNet(){
@@ -1117,6 +1118,139 @@ function wireRapoMM(m){
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; rl(); });
   const bk = m.querySelector("[data-rmback]"); if (bk) bk.onclick = () => { S.page = "tablo"; render(); };
   const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
+}
+
+/* ---------- EVALYASYON · RENOUVÈLMAN ---------- */
+const evDone = y => /^Terminé/.test(y.statut);
+const evDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
+// Nòt yon sik : 60 % rekiperasyon frè (frè peye / frè dwe pou jou konsome yo) + 40 % kapital alè (chak jou reta retire 10 %)
+function evCycle(y){
+  if (y._local || y.statut === "Prévu" || y.statut === "Annulé" || !deblokeY(y)) return null;
+  const base = +y.frais_dus || 0, rec = base > 0 ? Math.min(1, (+y.frais_payes || 0) / base) : 1;
+  let late = 0;
+  if (+y.fonds_a_restituer > 0) late = +y.jours_apres_echeance || 0;
+  else if (y.derniere_restitution && y.date_limite) late = Math.max(0, evDiff(y.date_limite, y.derniere_restitution));
+  const punct = Math.max(0, 1 - late / 10);
+  return { score: Math.round(100 * (0.6 * rec + 0.4 * punct)), rec, punct, late, done: evDone(y) };
+}
+function evLabel(s){
+  if (s === null || s === undefined) return { l: "—", c: "n", v: "muted" };
+  if (s >= 90) return { l: L("Ekselan", "Excellente"), c: "ok", v: "ok" };
+  if (s >= 75) return { l: L("Bon", "Bonne"), c: "info", v: "info" };
+  if (s >= 55) return { l: L("Siveye", "À surveiller"), c: "warn", v: "warn" };
+  return { l: L("Risk", "Risque"), c: "err", v: "err" };
+}
+function evClient(c){
+  const ys = cyclesOfClient(c.id).filter(y => y.statut !== "Annulé"), sc = ys.map(evCycle).filter(Boolean);
+  const score = sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / sc.length) : null, nbDone = sc.filter(x => x.done).length;
+  const kapRet = ys.filter(y => isOpen(y) && kapRetaY(y)).reduce((a, y) => a + kapDeyoY(y), 0);
+  const perdu = ys.filter(y => evDone(y) && +y.fonds_a_restituer > 0).reduce((a, y) => a + +y.fonds_a_restituer, 0);
+  const last = ys.slice().sort((a, b) => String(b.date_debut || "").localeCompare(String(a.date_debut || "")))[0];
+  const fin = last && evDone(last) ? (last.date_fin_reelle || last.date_limite) : null;
+  const aRen = !!fin && !ys.some(isOpen);
+  let reco;
+  if (kapRet > 0) reco = { t: L("Pa renouvle — kapital an reta", "Ne pas renouveler — capital en retard"), c: "err" };
+  else if (perdu > 0) reco = { t: L("Pa renouvle — kapital pa t remèt nèt", "Ne pas renouveler — capital non restitué"), c: "err" };
+  else if (score === null) reco = { t: L("Poko gen istorik", "Pas encore d'historique"), c: "n" };
+  else if (score >= 90 && nbDone >= 2) reco = { t: L("Ou ka ogmante montan an", "Montant peut augmenter"), c: "ok" };
+  else if (score >= 75) reco = { t: L("Renouvle nòmalman", "Renouveler normalement"), c: "info" };
+  else if (score >= 55) reco = { t: L("Renouvle ak prekosyon", "Renouveler avec prudence"), c: "warn" };
+  else reco = { t: L("Pa renouvle pou kounye a", "Ne pas renouveler pour l'instant"), c: "err" };
+  reco.r = reco.c === "err";
+  return { c, ys, sc, score, nbDone, kapRet, perdu, last, fin, aRen, reco };
+}
+// Kliyan ki fin sik yo e ki poko gen yon lòt (pou renouvle), pi resan an premye
+function evRenouv(ag){
+  const jodi = today();
+  return S.clients.filter(c => !c._local && (!ag || c.agent_id === ag)).map(evClient).filter(e => e.aRen)
+    .map(e => ({ ...e, jou: Math.max(0, evDiff(e.fin, jodi)), reco: { ...e.reco, c: e.reco.r ? "r" : e.reco.c } }))
+    .sort((a, b) => a.jou - b.jou);
+}
+// To renouvèlman : kliyan ki te fin yon sik nan 30 dènye jou yo, konbyen ki gen yon nouvo sik apre l
+function evTo(ag){
+  const jodi = today(), f0 = addDays(jodi, -30), per = {}; let n = 0, ok = 0;
+  S.clients.filter(c => !c._local && (!ag || c.agent_id === ag)).forEach(c => {
+    const ys = cyclesOfClient(c.id).filter(y => y.statut !== "Annulé");
+    const done = ys.filter(y => evDone(y) && deblokeY(y)).filter(y => { const e = y.date_fin_reelle || y.date_limite; return e && e >= f0 && e <= jodi; })
+      .sort((a, b) => String(b.date_debut).localeCompare(String(a.date_debut)));
+    if (!done.length) return;
+    const l = done[0], d0 = String(l.date_debut || ""), again = ys.some(y => y !== l && (y._local || y.statut === "Prévu" || String(y.date_debut || "") > d0 || (String(y.date_debut || "") === d0 && String(y.numero || "") > String(l.numero || ""))));
+    const a = nomAgent(c.agent_id) || "—", p = per[a] = per[a] || { n: 0, ok: 0 };
+    n++; p.n++; if (again) { ok++; p.ok++; }
+  });
+  return { n, ok, pct: n ? ok / n : null, per };
+}
+function evRing(s){
+  const l = evLabel(s), p = s === null ? 0 : s, R = 34, C = 2 * Math.PI * R;
+  return '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="46" cy="46" r="' + R + '" fill="none" stroke="var(--' + l.v + ')" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (C * p / 100) + ' ' + C + '" transform="rotate(-90 46 46)"/><text x="46" y="53" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)">' + (s === null ? "—" : s) + '</text></svg>';
+}
+function renderEval(m){
+  S.ev = S.ev || { seg: "kli", f: "", q: "" };
+  const mgr = isMgr() || (S.moi && S.moi.role === "analyste"), fa = isMgr() ? S.filtreAgent : "";
+  const segs = [["kli", L("Kliyan", "Clientes")], ["ren", L("Renouvèlman", "Renouvellement")], ["glo", L("Rezime", "Synthèse")]];
+  const kk = (lbl, val, sub, cls, f) => '<div' + (f !== undefined ? ' data-evf="' + f + '" style="cursor:pointer' + (S.ev.f === f && f ? ';outline:2px solid var(--brand)' : '') + '"' : '') + '><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + (sub || "") + '</small></div>';
+  const tel = c => c.telephone ? '<a class="tag info" style="text-decoration:none" href="tel:' + esc(String(c.telephone).replace(/[^0-9+]/g, "")) + '" data-stop>📞 ' + esc(c.telephone) + '</a>' : '';
+  const all = S.clients.filter(c => !c._local && (!fa || c.agent_id === fa)).map(evClient);
+  let h = '<div data-notr><h2 style="margin:4px 0 10px">' + L("Evalyasyon", "Évaluation") + '</h2>'
+    + '<div class="tk-st">' + segs.map(x => '<button type="button" class="chip' + (S.ev.seg === x[0] ? " sel" : "") + '" data-evseg="' + x[0] + '">' + x[1] + '</button>').join("") + '</div>'
+    + (isMgr() && S.equipe.length ? agentPicker("data-eva", fa) : '');
+  const sg = S.ev.seg;
+  if (sg === "kli") {
+    const w = all.filter(e => e.score !== null), sans = all.length - w.length;
+    const band = e => e.score >= 90 ? "ek" : e.score >= 75 ? "bon" : e.score >= 55 ? "siv" : "rsk";
+    const cnt = b => w.filter(e => band(e) === b).length;
+    let L2 = w.filter(e => !S.ev.f || band(e) === S.ev.f);
+    const q = (S.ev.q || "").trim().toLowerCase();
+    if (q) L2 = L2.filter(e => (e.c.prenom + " " + e.c.nom + " " + (e.c.code_client || "") + " " + (e.c.telephone || "")).toLowerCase().includes(q));
+    L2.sort((a, b) => b.score - a.score || a.c.nom.localeCompare(b.c.nom));
+    h += '<div class="rm"><div class="rm-k">' + kk(L("Ekselan", "Excellentes"), cnt("ek"), "≥ 90", "ok", "ek") + kk(L("Bon", "Bonnes"), cnt("bon"), "75 – 89", "", "bon") + kk(L("Siveye", "À surveiller"), cnt("siv"), "55 – 74", "", "siv") + kk(L("Risk", "Risque"), cnt("rsk"), "< 55", "ko", "rsk") + '</div>'
+      + '<input id="evQ" type="search" placeholder="' + L("Chèche yon kliyan…", "Chercher une cliente…") + '" value="' + esc(S.ev.q || "") + '" style="width:100%;margin:4px 0 10px;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit">'
+      + (L2.length ? L2.map(e => { const l = evLabel(e.score);
+        return '<div class="card" data-client="' + e.c.id + '"><div class="row">' + avatar(e.c) + '<div class="grow"><div class="name">' + esc(e.c.prenom + " " + e.c.nom) + '</div><div class="sub">' + e.nbDone + L(" sik fini", " cycles terminés") + ' · ' + e.sc.length + L(" an tout", " au total") + (mgr && e.c.agent_id ? ' · ' + esc(nomAgent(e.c.agent_id)) : '') + '</div>'
+          + '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap"><span class="tag ' + l.c + '">' + l.l + '</span><span class="tag ' + e.reco.c + '">' + e.reco.t + '</span></div></div>'
+          + '<b style="font-size:22px;color:var(--' + l.v + ')">' + e.score + '</b></div></div>'; }).join("") : '<div class="empty">' + L("Okenn kliyan.", "Aucune cliente.") + '</div>')
+      + (sans ? '<div class="nt">' + sans + L(" kliyan poko gen sik debloke : yo poko ka evalye.", " clientes sans cycle débloqué : pas encore évaluables.") + '</div>' : '') + '</div>';
+  } else if (sg === "ren") {
+    const T = evTo(fa), R = evRenouv(fa), bon = R.filter(x => x.reco.c !== "r"), non = R.filter(x => x.reco.c === "r");
+    const it = x => '<div class="card" data-client="' + x.c.id + '"><div class="row">' + avatar(x.c) + '<div class="grow"><div class="name">' + esc(x.c.prenom + " " + x.c.nom) + '</div><div class="sub">'
+      + L("Fini ", "Terminé le ") + dmy(x.fin) + ' · ' + (x.jou === 0 ? L("jodi a", "aujourd'hui") : L("sa gen ", "il y a ") + x.jou + L(" jou", " j")) + (mgr && x.c.agent_id ? ' · ' + esc(nomAgent(x.c.agent_id)) : '') + (x.last ? ' · ' + L("dènye montan ", "dernier montant ") + htg(x.last.fonds_debloques) : '') + '</div>'
+      + '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">' + (x.score !== null ? '<span class="tag ' + evLabel(x.score).c + '">' + x.score + ' · ' + evLabel(x.score).l + '</span>' : '') + '<span class="tag ' + (x.reco.c === "r" ? "err" : x.reco.c) + '">' + x.reco.t + '</span>' + tel(x.c) + '</div></div></div></div>';
+    h += '<div class="rm"><div class="rm-k">' + kk(L("To renouvèlman (30 j)", "Taux de renouvellement (30 j)"), T.pct === null ? "—" : pc1(T.pct), T.ok + " / " + T.n + L(" kliyan ki fini", " clientes ayant terminé"), T.pct === null ? "" : T.pct >= 0.7 ? "ok" : T.pct >= 0.5 ? "" : "ko")
+      + kk(L("Pou rele", "À appeler"), bon.length, L("bon pou renouvle", "bonnes pour renouveler"), "ok") + kk(L("Pa renouvle", "Ne pas renouveler"), non.length, L("reta oswa nòt fèb", "retard ou note faible"), non.length ? "ko" : "") + '</div>'
+      + (Object.keys(T.per).length > 1 ? '<div class="rm-tw"><table><tr><th>' + L("Ajan", "Agent") + '</th><th class="n">' + L("Fini (30 j)", "Terminés (30 j)") + '</th><th class="n">' + L("Renouvle", "Renouvelés") + '</th><th class="n">' + L("To", "Taux") + '</th></tr>'
+        + Object.keys(T.per).sort().map(a => '<tr><td>' + esc(a) + '</td><td class="n">' + T.per[a].n + '</td><td class="n">' + T.per[a].ok + '</td><td class="n">' + pc1(T.per[a].ok / T.per[a].n) + '</td></tr>').join("") + '</table></div>' : '')
+      + '<h4>' + L("Kliyan pou rele pou renouvle", "Clientes à appeler pour renouveler") + ' (' + bon.length + ')</h4>' + (bon.length ? bon.map(it).join("") : '<div class="empty">' + L("Pa gen kliyan pou renouvle kounye a ✔", "Aucune cliente à renouveler pour le moment ✔") + '</div>')
+      + (non.length ? '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">' + L("Pa renouvle pou kounye a", "Ne pas renouveler pour l'instant") + ' (' + non.length + ')</summary>' + non.map(it).join("") + '</details>' : '') + '</div>';
+  } else {
+    const ys = S.cycles.filter(y => !fa || (clientOfCycle(y) || {}).agent_id === fa), sc = ys.map(evCycle).filter(Boolean), done = sc.filter(x => x.done);
+    const avg = sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / sc.length) : null, lb = evLabel(avg);
+    const due = ys.filter(deblokeY).reduce((a, y) => a + +y.frais_dus, 0), paid = ys.filter(deblokeY).reduce((a, y) => a + Math.min(+y.frais_payes, +y.frais_dus), 0);
+    const onT = done.length ? done.filter(x => x.late === 0).length / done.length : null;
+    const deyo = ys.filter(isOpen).reduce((a, y) => a + kapDeyoY(y), 0), ret = ys.filter(y => isOpen(y) && kapRetaY(y)).reduce((a, y) => a + kapDeyoY(y), 0);
+    const by = {};
+    all.forEach(e => { const a = nomAgent(e.c.agent_id) || "—", d = by[a] = by[a] || { n: 0, s: [], ret: 0, due: 0, paid: 0 };
+      d.n++; if (e.score !== null) d.s.push(e.score); d.ret += e.kapRet; e.ys.filter(deblokeY).forEach(y => { d.due += +y.frais_dus; d.paid += Math.min(+y.frais_payes, +y.frais_dus); }); });
+    h += '<div class="rm"><div class="row" style="gap:14px;align-items:center">' + evRing(avg) + '<div class="grow"><div style="font-size:20px;font-weight:800;color:var(--' + lb.v + ')">' + lb.l + '</div><div class="sub">' + L("Mwayèn nòt tout sik yo", "Moyenne des notes de tous les cycles") + ' (' + sc.length + ')</div></div></div>'
+      + '<div class="rm-k" style="margin-top:12px">' + kk(L("Rekiperasyon frè", "Recouvrement des frais"), pc1(due ? paid / due : 1), G(paid) + " / " + G(due), due && paid / due < 0.95 ? "ko" : "ok")
+      + kk(L("Kapital remèt alè", "Capital restitué à temps"), onT === null ? "—" : pc1(onT), done.length + L(" sik fini", " cycles terminés"), onT !== null && onT < 0.95 ? "ko" : "ok")
+      + kk(L("Kapital deyò", "Capital dehors"), G(deyo), "") + kk(L("Kapital an reta", "Capital en retard"), G(ret), "", ret > 0 ? "ko" : "ok") + '</div>'
+      + (Object.keys(by).length > 1 ? '<h4>' + L("Pa ajan", "Par agent") + '</h4><div class="rm-tw"><table><tr><th>' + L("Ajan", "Agent") + '</th><th class="n">' + L("Kliyan", "Clientes") + '</th><th class="n">' + L("Nòt", "Note") + '</th><th class="n">' + L("Rekiperasyon", "Recouvrement") + '</th><th class="n">' + L("Kapital an reta", "Capital en retard") + '</th></tr>'
+        + Object.keys(by).sort().map(a => { const d = by[a], s = d.s.length ? Math.round(d.s.reduce((x, y) => x + y, 0) / d.s.length) : null, l = evLabel(s);
+          return '<tr><td>' + esc(a) + '</td><td class="n">' + d.n + '</td><td class="n"><b style="color:var(--' + l.v + ')">' + (s === null ? "—" : s) + '</b> ' + l.l + '</td><td class="n">' + pc1(d.due ? d.paid / d.due : 1) + '</td><td class="n">' + G(d.ret) + '</td></tr>'; }).join("") + '</table></div>' : '')
+      + '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">' + L("Kijan nòt la kalkile", "Comment la note est calculée") + '</summary><ul style="line-height:1.5">'
+      + '<li>' + L("<b>Rekiperasyon frè (60 %)</b> : frè peye ÷ frè ki te dwe pou jou kliyan an konsome yo.", "<b>Recouvrement des frais (60 %)</b> : frais payés ÷ frais dus pour les jours consommés.") + '</li>'
+      + '<li>' + L("<b>Kapital alè (40 %)</b> : 100 % si kapital la tounen nan dat la. Chak jou reta retire 10 % (10 jou reta = 0).", "<b>Capital à temps (40 %)</b> : 100 % si le capital revient à la date prévue. Chaque jour de retard retire 10 % (10 jours = 0).") + '</li>'
+      + '<li>' + L("Nòt kliyan an = mwayèn nòt tout sik li yo. Ekselan ≥ 90 · Bon ≥ 75 · Siveye ≥ 55 · Risk &lt; 55.", "Note de la cliente = moyenne de ses cycles. Excellente ≥ 90 · Bonne ≥ 75 · À surveiller ≥ 55 · Risque &lt; 55.") + '</li>'
+      + '<li>' + L("Sik « Prévu », « Annulé » ak sik ki poko debloke pa konte.", "Les cycles « Prévu », « Annulé » et non débloqués ne comptent pas.") + '</li>'
+      + '<li>' + L("<b>Kloti otomatik</b> : lè kliyan an fin remèt tout kapital la, sik la fèmen pou kont li nan dat dènye remèt la (« Terminé avec écart » si gen frè ki rete). Lè frè yo fin peye, li vin « Terminé ».", "<b>Clôture automatique</b> : quand la cliente a restitué tout le capital, le cycle se ferme seul à la date de la dernière restitution (« Terminé avec écart » s'il reste des frais). Quand les frais sont payés, il devient « Terminé ».") + '</li>'
+      + '<li>' + L("<b>To renouvèlman</b> : pami kliyan ki fin yon sik nan 30 dènye jou yo, konbyen ki deja gen yon nouvo sik.", "<b>Taux de renouvellement</b> : parmi les clientes ayant terminé un cycle ces 30 derniers jours, part ayant déjà un nouveau cycle.") + '</li></ul></details></div>';
+  }
+  m.innerHTML = h + '</div>';
+  m.querySelectorAll("[data-evseg]").forEach(b => b.onclick = () => { S.ev.seg = b.dataset.evseg; render(); });
+  m.querySelectorAll("[data-evf]").forEach(b => b.onclick = () => { S.ev.f = S.ev.f === b.dataset.evf ? "" : b.dataset.evf; render(); });
+  m.querySelectorAll("[data-eva]").forEach(b => b.onclick = () => { S.filtreAgent = b.dataset.eva; render(); });
+  m.querySelectorAll("[data-stop]").forEach(a => a.onclick = e => e.stopPropagation());
+  const q = $("#evQ"); if (q) q.oninput = () => { S.ev.q = q.value; const p = q.selectionStart; render(); const n = $("#evQ"); if (n) { n.focus(); n.setSelectionRange(p, p); } };
 }
 
 /* ---------- Finans etap 2 : Rapport BRH, Evolisyon, Gid, Rapò ofisyèl ---------- */
@@ -1666,6 +1800,9 @@ function feyWout(fa){
     [pokoDeb.length ? pokoDeb.length + ' nouvo kliyan (pou yo konte nan objektif ou)' : '', prevu.length ? '<b>' + htg(sm(prevu, y => +y.fonds_debloques)) + '</b> · ' + prevu.length + ' cycle pare' : ''].filter(Boolean).join(' · '),
     (pokoDeb.length ? nomsK(pokoDeb) : '') + (prevu.length ? noms(prevu, y => +y.fonds_debloques) : ''), "deb");
   if (ag && rete > 0) ak("", "Chèche nouvo kliyan", 'Ou bezwen <b>' + rete + '</b> ankò pou objektif mwa a (' + konte.length + ' / ' + objK + ') · apeprè ' + Math.ceil(rete / jRete) + ' pa jou', '', "nouvo");
+  const renL = evRenouv(ag).filter(x => x.reco.c !== "r" && x.jou <= 60);
+  if (renL.length) ak("", L("Renouvle kliyan ki fin sik yo", "Renouveler les clientes qui ont fini leur cycle"), renL.length + L(" kliyan bon pou renouvle", " clientes bonnes pour renouveler"),
+    '<div class="fw-l">' + renL.slice(0, 6).map(x => '<button type="button" data-client="' + x.c.id + '">' + esc(x.c.prenom + " " + x.c.nom) + '<b>' + x.score + '</b></button>').join("") + (renL.length > 6 ? '<button type="button" data-fwgo="ren">+' + (renL.length - 6) + '</button>' : '') + '</div>', "ren");
   if (kapAnsyen.length) ak("w", "Swiv ansyen reta yo : lèt mizandemè ak plan peman", '<b>' + htg(sm(kapAnsyen, kapFre)) + '</b> · ' + kapAnsyen.length + ' kliyan' + avFre(kapAnsyen), noms(kapAnsyen, kapFre), "reta");
   // Eta objektif yo
   const freRetTout = open.filter(y => freAvanY(y) > 0);              // etikèt anlè a : tout frè an reta yo (menm règ ak Tablo a)
@@ -1679,6 +1816,7 @@ function feyWout(fa){
 function wireFeyWout(m){
   m.querySelectorAll("[data-fwgo]").forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.fwgo;
     if (g === "nouvo") { S.page = "nouvo"; return render(); }
+    if (g === "ren") { S.page = "eval"; S.ev = S.ev || { f: "", q: "" }; S.ev.seg = "ren"; return render(); }
     S.page = "tranzaksyon"; S.txTab = "kont"; S.tkF.st = g === "fen" ? "tout" : g; S.tkF.sort = g === "fen" ? "fen" : "prio"; render(); });
 }
 
@@ -1842,6 +1980,8 @@ function openClient(id){
     + '<div>Aktivite</div><div>' + esc(c.activite || "—") + '</div><div>Kote</div><div>' + esc(c.localisation || "—") + '</div>'
     + '<div>Pozisyon</div><div>' + (gps ? '<span class="tag ok">Li anrejistre</span>' : '<span class="tag warn">Pou anrejistre</span>') + '</div>'
     + (isMgr() && c.agent_id ? '<div>Ajan</div><div>' + esc(nomAgent(c.agent_id)) + '</div>' : '')
+    + (() => { const e = evClient(c); if (e.score === null) return ''; const l = evLabel(e.score);
+        return '<div data-notr>' + L("Nòt", "Note") + '</div><div data-notr><b style="color:var(--' + l.v + ')">' + e.score + '</b> <span class="tag ' + l.c + '">' + l.l + '</span> <span class="tag ' + e.reco.c + '">' + e.reco.t + '</span></div>'; })()
     + (isMgr() && c.correspondance ? '<div>Doublon</div><div>' + ({ nouveau: "Nouvo moun", nif: "Konekte pa NIF", telephone: "Konekte pa telefòn", a_verifier: '<span class="tag err">A verifye</span> telefòn oswa NIF sa a egziste deja pou lòt moun' }[c.correspondance] || esc(c.correspondance)) + '</div>' : '') + '</div></div>'
     + (!gps ? '<button class="btn sec" id="cGps" type="button">📍 Mwen nan biznis li : anrejistre pozisyon an</button>'
       : isMgr() && !c._local ? '<button class="btn ghost" id="cGps" type="button">📍 Korije pozisyon biznis la (mwen la kounye a)</button>' : '')

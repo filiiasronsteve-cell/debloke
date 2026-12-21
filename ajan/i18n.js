@@ -82,6 +82,7 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Evalyasyon", "Évaluation"],
     ["Finans", "Finances"],
     ["Se responsable oswa admin sèlman ki ka anrejistre depans.", "Seul un responsable ou un admin peut enregistrer des dépenses."],
     ["Se responsable oswa admin sèlman ki ka anrejistre kapital.", "Seul un responsable ou un admin peut enregistrer du capital."],
