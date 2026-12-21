@@ -14,6 +14,8 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    [/^Vèsyon ou genyen : /, "Votre version : "],
+    [/^Ou deja gen dènye vèsyon an \((.+)\) ✔$/, "Vous avez déjà la dernière version ($1) ✔"],
     // Tablo pèfòmans
     [/(Janvye|Fevriye|Mas|Avril|Me|Jen|Jiyè|Out|Septanm|Oktòb|Novanm|Desanm) (\d{4}) · jou travay (\d+)\/(\d+)/g, function (m, mo, y, a, b) {
       var M = { Janvye: "Janvier", Fevriye: "Février", Mas: "Mars", Avril: "Avril", Me: "Mai", Jen: "Juin", "Jiyè": "Juillet", Out: "Août", Septanm: "Septembre", "Oktòb": "Octobre", Novanm: "Novembre", Desanm: "Décembre" };
@@ -57,6 +59,10 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["⬆️ Mete app la ajou", "⬆️ Mettre à jour l'application"],
+    ["Fòk ou gen entènèt pou mete app la ajou.", "Il faut Internet pour mettre à jour l'application."],
+    ["Ap verifye…", "Vérification…"],
+    ["Ap mete ajou…", "Mise à jour…"],
     // Objektif pa ajan
     ["Pa gen objektif nouvo kliyan pou ajan sa a", "Pas d'objectif de nouveaux clients pour cet agent"],
     ["✎ Chanje objektif ajan sa a", "✎ Modifier l'objectif de cet agent"],

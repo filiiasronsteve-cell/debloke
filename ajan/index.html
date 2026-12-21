@@ -468,7 +468,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.5 · 21/12/2026";
+const APP_VERSION = "3.6 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1659,6 +1659,8 @@ function renderSenk(m){
     + '<div>Ap tann</div><div><b>' + items.length + '</b> operasyon</div>'
     + '<div>Dènye senk</div><div>' + (S.lastSync ? hm(S.lastSync) : "—") + '</div></div></div>'
     + '<button class="btn" id="sGo" type="button"' + (S.syncing ? " disabled" : "") + '>🔄 Senkronize kounye a</button>'
+    + '<button class="btn sec" id="sUpd" type="button">⬆️ Mete app la ajou</button>'
+    + '<p class="sub" style="text-align:center;margin-top:-2px">Vèsyon ou genyen : ' + APP_VERSION + '</p>'
     + (items.length ? '<h3>Operasyon k ap tann</h3>' + items.map(i => '<div class="card"><div class="row"><div class="grow"><div class="name" style="font-size:15px">' + esc(i.label || i.kind) + '</div><div class="sub">' + hm(i.created) + '</div>'
         + (i.error ? '<div class="err-msg" style="font-size:13px">' + esc(i.error) + '</div>' : '') + '</div>'
         + (i.status === "error" ? '<button class="pill off" data-del="' + i.seq + '" type="button">Retire</button>' : '<span class="tag n">Ap tann</span>') + '</div></div>').join("")
@@ -1671,6 +1673,7 @@ function renderSenk(m){
     + '<button class="btn ghost" id="sOut" type="button">Dekonekte</button>'
     + '<p class="sub" style="text-align:center">Vèsyon app la : ' + APP_VERSION + '</p>';
   $("#sGo").onclick = () => sync(true);
+  $("#sUpd").onclick = () => mizajou($("#sUpd"));
   wireLang(m);
   m.querySelectorAll("[data-th]").forEach(b => b.onclick = () => { setTheme(b.dataset.th); renderSenk(m); });
   m.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
@@ -2083,6 +2086,23 @@ function ask(o){
   });
 }
 
+/* ---------- Mete app la ajou (bouton nan Senk) : done ki sou telefòn nan pa efase ---------- */
+async function mizajou(btn){
+  if (!navigator.onLine) return toast("Fòk ou gen entènèt pou mete app la ajou.", true);
+  const lbl = btn.textContent; btn.disabled = true; btn.textContent = "Ap verifye…";
+  try {
+    if (S.session && S.outbox.some(i => i.status !== "done")) await sync(true);      // voye sa ki poko pati anvan
+    let nouvo = null;
+    try { const t = await (await fetch("index.html?v=" + Date.now(), { cache: "no-store" })).text(); const x = t.match(/APP_VERSION = "([^"]+)"/); nouvo = x && x[1]; } catch (e) {}
+    if (nouvo && nouvo === APP_VERSION) { toast("Ou deja gen dènye vèsyon an (" + APP_VERSION + ") ✔"); return; }
+    btn.textContent = "Ap mete ajou…";
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) { try { await reg.update(); } catch (e) {} }
+    if (window.caches) { const PFX = /\/app\//.test(location.pathname) ? "debloke-app-" : "debloke-ajan-"; for (const k of await caches.keys()) if (k.indexOf(PFX) === 0) await caches.delete(k); }
+    location.reload();
+  } catch (e) { toast(e.message || String(e), true); }
+  finally { if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = lbl; } }
+}
 /* ---------- Lang (Kreyòl / Français) : wè i18n.js ---------- */
 function wireLang(root){
   root.querySelectorAll("[data-lang]").forEach(b => { const on = (window.LANG || "fr") === b.dataset.lang; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
