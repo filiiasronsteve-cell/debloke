@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.3"></script>
+<script src="i18n.js?v=5.4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -544,7 +544,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.3 · 21/12/2026";
+const APP_VERSION = "5.4 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -599,11 +599,11 @@ const DB = {
 /* ================= ETA ================= */
 const S = {
   session: null, moi: null,          // moi = {user_id, nom, role, telephone}
-  clients: [], comptes: [], cycles: [], tx: [], baremes: [], equipe: [], remplacements: [], avances: [], codeChg: [], appareils: [], valid: [], remises: [], svK: [], svO: [], kes: {}, kDate: "", kAg: "", kF: "attente", kSel: [], rOpen: "", filtreAgent: "", rDate: "", rAg: "",
+  clients: [], comptes: [], cycles: [], tx: [], baremes: [], equipe: [], remplacements: [], avances: [], codeChg: [], appareils: [], valid: [], remises: [], svK: [], svO: [], suivi: [], kes: {}, kDate: "", kAg: "", kF: "attente", kSel: [], rOpen: "", filtreAgent: "", rDate: "", rAg: "",
   outbox: [], lastSync: null, online: navigator.onLine, syncing: false, page: "jodi", q: ""
 };
 async function loadState(){
-  for (const k of ["session","moi","clients","comptes","cycles","tx","baremes","lastSync","equipe","remplacements","avances","codeChg","appareils","valid","remises","svK","svO"]) {
+  for (const k of ["session","moi","clients","comptes","cycles","tx","baremes","lastSync","equipe","remplacements","avances","codeChg","appareils","valid","remises","svK","svO","suivi"]) {
     const v = await DB.get("kv", k); if (v !== undefined) S[k] = v;
   }
   S.outbox = await DB.all("outbox");
@@ -816,6 +816,9 @@ async function pushOne(it){
       try { return await ins("debloke_sv_operations", p); }
       catch (e) { if (e.code === "23505") return; throw e; }
     case "sv_statut": return rpc("debloke_sv_statut", p);
+    case "suivi":
+      try { return await ins("debloke_suivis", p); }
+      catch (e) { if (e.code === "23505") return; throw e; }
     case "remplacement":
       try { return await ins("debloke_remplacements", p); }
       catch (e) { if (e.code === "23505") return; throw e; }
@@ -905,6 +908,11 @@ async function pull(){
     S.svO = so.concat(S.svO.filter(o => o._local && po.has(o.id) && !so.some(x => x.id === o.id)));
     save("svK"); save("svO");
   } catch (e) { console.warn("sevis", e); }
+  try {
+    const su = await sel("debloke_suivis", "select=*&date_suivi=gte." + addDays(today(), -120) + "&order=date_suivi.desc,capture_le.desc&limit=5000");
+    const pd = await DB.all("outbox"), ps = new Set(pd.filter(i => i.kind === "suivi" && i.status !== "done").map(i => i.payload.id));
+    S.suivi = su.concat(S.suivi.filter(x => x._local && ps.has(x.id) && !su.some(z => z.id === x.id))); save("suivi");
+  } catch (e) { console.warn("suivi", e); }
   // Kenbe done lokal ki poko pase
   const pend = await DB.all("outbox");
   const pendClients = new Set(pend.filter(i => i.kind === "inscrire").map(i => i.payload.p_id));
@@ -1130,6 +1138,102 @@ function wireRapoMM(m){
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; rl(); });
   const bk = m.querySelector("[data-rmback]"); if (bk) bk.onclick = () => { S.page = "tablo"; render(); };
   const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
+}
+
+/* ---------- SWIVI TEREN : kontak ak kliyan ki gen pwoblèm (kapital deyò, frè an reta) ---------- */
+const SW_REZ = ["Payé", "Promesse", "Contacté sans promesse", "Introuvable", "Refus", "Problème signalé"];
+const SW_KANAL = ["Visite", "Téléphone", "WhatsApp", "SMS", "Autre"];
+const SW_MOTIF = ["Marchandise pas vendue", "Maladie", "Décès / famille", "Déplacement / voyage", "Vol ou perte", "Désaccord sur le montant", "Insécurité / zone bloquée", "Autre"];
+const SW_TAG = { "Payé": "ok", "Promesse": "warn", "Contacté sans promesse": "warn", "Introuvable": "err", "Refus": "err", "Problème signalé": "info" };
+const swRezL = r => ({ "Payé": L("Peye", "Payé"), "Promesse": L("Pwomès", "Promesse"), "Contacté sans promesse": L("Kontakte san pwomès", "Contacté sans promesse"), "Introuvable": L("Pa jwenn li", "Introuvable"), "Refus": L("Refize", "Refus"), "Problème signalé": L("Pwoblèm siyale", "Problème signalé") }[r] || r);
+const swKanL = k => ({ "Visite": L("Vizit", "Visite"), "Téléphone": L("Telefòn", "Téléphone"), "WhatsApp": "WhatsApp", "SMS": "SMS", "Autre": L("Lòt", "Autre") }[k] || k);
+const swMotL = m => ({ "Marchandise pas vendue": L("Machandiz pa vann", "Marchandise pas vendue"), "Maladie": L("Maladi", "Maladie"), "Décès / famille": L("Lanmò / fanmi", "Décès / famille"), "Déplacement / voyage": L("Vwayaj", "Déplacement / voyage"), "Vol ou perte": L("Vòl oswa pèt", "Vol ou perte"), "Désaccord sur le montant": L("Pa dakò ak montan an", "Désaccord sur le montant"), "Insécurité / zone bloquée": L("Ensekirite / zòn bloke", "Insécurité / zone bloquée"), "Autre": L("Lòt", "Autre") }[m] || m);
+const swOf = cid => S.suivi.filter(x => x.cycle_id === cid).sort((a, b) => String(b.date_suivi).localeCompare(String(a.date_suivi)) || String(b.capture_le || "").localeCompare(String(a.capture_le || "")));
+function swWork(ag){
+  const t = today(), ann = annuleSet(S.tx), peyeJ = new Set(S.tx.filter(x => x.type === "Paiement frais" && x.date_operation === t && !ann.has(x.id)).map(x => x.cycle_id)), out = [];
+  S.cycles.filter(isOpen).filter(deblokeY).forEach(y => {
+    const c = clientOfCycle(y); if (!c || (ag && c.agent_id !== ag)) return;
+    const kres = kapRetaY(y) ? kapDeyoY(y) : 0, fav = freAvanY(y), jodi = jodiKonteY(y) && !peyeJ.has(y.id) && +y.frais_en_retard > 0;
+    if (kres <= 0 && fav <= 0 && !jodi) return;
+    const fj = +y.frais_journalier || 1, jf = Math.round(fav / fj), ret = kres > 0 ? (+y.jours_apres_echeance || 0) : jf;
+    const hs = swOf(y.id), last = hs[0] || null, pr = last && last.resultat === "Promesse" ? last.promesse : "";
+    const manke = +y.frais_en_retard || 0, jodiOnly = kres <= 0 && fav <= 0;
+    let kind, rezon, aksyon;
+    if (kres > 0) { kind = "kapital"; rezon = L("Sik la fini ", "Cycle terminé le ") + dmy(y.date_limite) + " · " + L("kapital ", "capital ") + htg(kres) + L(" poko tounen", " pas encore rendu") + (ret > 0 ? " · " + ret + L(" jou reta", " j de retard") : "");
+      aksyon = L("Al chèche kapital la. Si kliyan an pa ka, pran yon pwomès ak yon dat.", "Aller récupérer le capital. Si la cliente ne peut pas, obtenir une promesse avec une date."); }
+    else if (fav > 0) { kind = "reta"; rezon = jf + L(" jou frè pa peye · manke ", " jours de frais impayés · manque ") + htg(fav);
+      aksyon = L("Reklame frè ki rete yo. Si l peye yon pati, anrejistre l.", "Réclamer les frais restants. Si elle paie une partie, l'enregistrer."); }
+    else { kind = "jodi"; rezon = L("Frè jodi a (", "Frais du jour (") + htg(y.frais_journalier) + L(") poko antre", ") pas encore encaissés"); aksyon = L("Pase pran frè jou a anvan jounen an fini.", "Passer prendre les frais du jour avant la fin de la journée."); }
+    const promKase = !!(pr && pr < t), promJodi = pr === t;
+    if (promKase) { rezon += " · " + L("pwomès ", "promesse du ") + dmy(pr) + L(" pa respekte", " non tenue"); aksyon = L("Rele l : li te pwomèt pou ", "L'appeler : elle avait promis pour le ") + dmy(pr) + L(". Mande yon nouvo dat.", ". Demander une nouvelle date."); }
+    else if (pr && pr >= t) aksyon = promJodi ? L("Se jodi a li te pwomèt : pase wè l.", "C'est aujourd'hui qu'elle a promis : passer la voir.") : L("Li pwomèt pou ", "Elle a promis pour le ") + dmy(pr) + L(". Rapèl la vèy.", ". La relancer la veille.");
+    const urg = kres > 0 ? 3 : ret > 7 ? 3 : ret > 2 ? 2 : fav > 0 ? 1 : 0;
+    out.push({ y, c, nom: c.prenom + " " + c.nom, manke, kres, fav, ret, hs, last, prom: pr, promKase, promJodi, jame: !last, urg, kind, rezon, aksyon, jodiOnly });
+  });
+  return out.sort((a, b) => (b.promKase - a.promKase) || (b.urg - a.urg) || ((b.manke + b.kres) - (a.manke + a.kres)));
+}
+function swHist(hs, n){
+  return hs.slice(0, n).map(s => '<div class="sub" style="padding:5px 0;border-top:1px solid var(--line)"><span class="tag ' + (SW_TAG[s.resultat] || "n") + '">' + swRezL(s.resultat) + '</span> <b>' + dmy(s.date_suivi) + '</b> · ' + swKanL(s.canal)
+    + (s.motif ? ' · ' + swMotL(s.motif) : '') + (s.promesse ? ' · ' + L("pwomès ", "promesse ") + dmy(s.promesse) + (+s.montant_promis > 0 ? ' (' + htg(s.montant_promis) + ')' : '') : '')
+    + (s.agent_id ? ' · ' + esc(nomAgent(s.agent_id) || "") : '') + (s._local ? ' · <b>' + L("ap tann", "en attente") + '</b>' : '') + (s.note ? '<div style="font-style:italic">« ' + esc(s.note) + ' »</div>' : '') + '</div>').join("")
+    + (hs.length > n ? '<div class="sub">+' + (hs.length - n) + L(" lòt kontak", " autres contacts") + '</div>' : '');
+}
+S.swF = "tout";
+function renderSwivi(q){
+  const fa = isMgr() ? S.filtreAgent : "", t = today(), all = swWork(fa), pb = all.filter(x => !x.jodiOnly);
+  const n = { tout: pb.length, kapital: pb.filter(x => x.kres > 0).length, reta: pb.filter(x => x.kind === "reta").length, kase: pb.filter(x => x.promKase).length, prom: pb.filter(x => x.prom && x.prom >= t).length, jame: pb.filter(x => x.jame).length, jodi: all.filter(x => x.jodiOnly).length };
+  const f = S.swF;
+  let rows = f === "jodi" ? all.filter(x => x.jodiOnly) : pb.filter(x => f === "kapital" ? x.kres > 0 : f === "reta" ? x.kind === "reta" : f === "kase" ? x.promKase : f === "prom" ? (x.prom && x.prom >= t) : f === "jame" ? x.jame : true);
+  if (q) rows = rows.filter(x => (x.nom + " " + (x.c.code_client || "") + " " + (x.c.telephone || "") + " " + (x.y.numero || "")).toLowerCase().includes(q));
+  const dwe = pb.reduce((a, x) => a + x.manke + x.kres, 0), kj = S.suivi.filter(s => s.date_suivi === t && (!fa || s.agent_id === fa)).length;
+  const kk = (lbl, val, sub, cls) => '<div><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + (sub || "") + '</small></div>';
+  const tel = c => c.telephone ? '<a class="tag info" style="text-decoration:none" href="tel:' + esc(String(c.telephone).replace(/[^0-9+]/g, "")) + '" data-stop>📞 ' + esc(c.telephone) + '</a>' : '';
+  const ekri = S.moi && ["agent", "manager", "responsable", "admin"].includes(S.moi.role);
+  return '<div data-notr><div class="rm" style="padding:0;box-shadow:none;background:none"><div class="rm-k">'
+    + kk(L("Pwoblèm pou swiv", "Problèmes à suivre"), n.tout, L("kapital deyò oswa frè an reta", "capital dehors ou frais en retard"), n.tout ? "ko" : "ok")
+    + kk(L("Kòb ki an jwe", "Montant en jeu"), G(dwe), L("frè an reta + kapital", "frais en retard + capital"), dwe ? "ko" : "")
+    + kk(L("Pwomès kase", "Promesses non tenues"), n.kase, "", n.kase ? "ko" : "ok") + kk(L("Kontak jodi a", "Contacts du jour"), kj, n.jodi + L(" frè jodi a poko antre", " frais du jour pas encore encaissés")) + '</div></div>'
+    + (isMgr() && S.equipe.length ? agentPicker("data-ta", fa) : '')
+    + '<div class="chips" style="margin:6px 0 8px">' + [["tout", L("Pwoblèm", "Problèmes"), n.tout], ["kapital", L("Kapital deyò", "Capital dehors"), n.kapital], ["reta", L("Frè an reta", "Frais en retard"), n.reta], ["kase", L("Pwomès kase", "Promesses non tenues"), n.kase], ["prom", L("Pwomès aktif", "Promesses actives"), n.prom], ["jame", L("Poko kontakte", "Jamais contactées"), n.jame], ["jodi", L("Frè jodi a", "Frais du jour"), n.jodi]]
+      .map(x => '<button type="button" class="chip' + (f === x[0] ? " sel" : "") + '" data-swf="' + x[0] + '">' + x[1] + ' (' + x[2] + ')</button>').join("") + '</div>'
+    + (rows.length ? rows.map(x => {
+      const kT = x.kind === "kapital" ? '<span class="tag err">' + L("Kapital deyò", "Capital dehors") + '</span>' : x.kind === "reta" ? '<span class="tag warn">' + L("Frè an reta", "Frais en retard") + '</span>' : '<span class="tag n">' + L("Frè jodi a", "Frais du jour") + '</span>';
+      const pT = x.promKase ? '<span class="tag err">' + L("pwomès kase ", "promesse non tenue ") + dmy(x.prom) + '</span>' : x.prom && x.prom >= t ? '<span class="tag warn">' + L("pwomès ", "promesse ") + dmy(x.prom) + '</span>' : x.jame ? '<span class="tag n">' + L("poko kontakte", "jamais contactée") + '</span>' : '';
+      return '<div class="card" data-cycle="' + x.y.id + '" style="border-left:4px solid var(--' + (x.urg > 2 ? "err" : x.urg > 1 ? "warn" : "line") + ')"><div class="row"><div class="grow"><div class="name">' + esc(x.nom) + '</div><div class="sub">' + esc(x.y.numero || "") + (isMgr() ? ' · ' + esc(nomAgent(x.c.agent_id) || "") : '') + '</div></div><b style="color:var(--err)">' + htg(x.manke + x.kres) + '</b></div>'
+        + '<div class="sub" style="margin-top:4px"><b>' + L("Poukisa : ", "Pourquoi : ") + '</b>' + esc(x.rezon) + '</div>'
+        + '<div class="sub" style="color:var(--brand)"><b>' + L("Sa pou fè : ", "À faire : ") + '</b>' + esc(x.aksyon) + '</div>'
+        + '<div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + kT + pT + (x.last ? '<span class="tag n">' + L("dènye kontak ", "dernier contact ") + dmy(x.last.date_suivi) + '</span>' : '') + tel(x.c)
+        + (ekri ? '<button type="button" class="chip" data-swnew="' + x.y.id + '" style="margin:0">✍️ ' + L("Anrejistre yon kontak", "Enregistrer un contact") + '</button>' : '') + '</div>'
+        + (x.hs.length ? '<div style="margin-top:6px">' + swHist(x.hs, 2) + '</div>' : '') + '</div>'; }).join("")
+      : '<div class="empty">' + (f === "jodi" ? L("Tout frè jodi a antre ✔", "Tous les frais du jour sont encaissés ✔") : L("Anyen pou swiv nan filtè sa a ✔", "Rien à suivre dans ce filtre ✔")) + '</div>') + '</div>';
+}
+function wireSwivi(m){
+  const re = () => { const mm = $("#main"); renderTranzaksyon(mm); hydrate(mm); };
+  m.querySelectorAll("[data-swf]").forEach(b => b.onclick = () => { S.swF = b.dataset.swf; re(); });
+  m.querySelectorAll("[data-swnew]").forEach(b => b.onclick = e => { e.stopPropagation(); const y = S.cycles.find(z => z.id === b.dataset.swnew); if (y) openSwivi(y); });
+  m.querySelectorAll("[data-stop]").forEach(a => a.onclick = e => e.stopPropagation());
+}
+function openSwivi(y){
+  const c = clientOfCycle(y), t = today(), x = swWork("").find(z => z.y.id === y.id), du = x ? x.manke + x.kres : +y.frais_en_retard + kapDeyoY(y);
+  sheet('<div data-notr><div class="row">' + (c ? avatar(c) : '') + '<div class="grow"><div class="name" style="font-size:18px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div><div class="sub">' + esc(y.numero || "") + (x ? ' · ' + esc(x.rezon) : '') + '</div></div></div>'
+    + fSel("swR", L("Rezilta", "Résultat"), SW_REZ.map(r => [r, swRezL(r)])) + fSel("swK", L("Kijan", "Comment"), SW_KANAL.map(k => [k, swKanL(k)]))
+    + fSel("swM", L("Motif (fakiltatif)", "Motif (facultatif)"), [["", L("— Pa presize —", "— Non précisé —")]].concat(SW_MOTIF.map(m => [m, swMotL(m)])))
+    + '<div id="swPr">' + fIn("swP", L("Pwomès pou ki dat", "Promesse pour quelle date"), "date", addDays(t, 1), ' min="' + t + '" max="' + addDays(t, 60) + '"') + fIn("swA", L("Montan pwomèt (fakiltatif)", "Montant promis (facultatif)"), "number", "", ' inputmode="numeric" min="0" step="50" placeholder="' + Math.round(du) + '"') + '</div>'
+    + fIn("swN", L("Nòt : sa kliyan an di", "Note : ce que dit la cliente"), "text", "")
+    + '<button class="btn cta" id="swOk" type="button">' + L("Anrejistre kontak la", "Enregistrer le contact") + '</button><button class="btn ghost" id="swNo" type="button">' + L("Anile", "Annuler") + '</button>'
+    + (swOf(y.id).length ? '<h3>' + L("Kontak avan yo", "Contacts précédents") + '</h3>' + swHist(swOf(y.id), 5) : '') + '</div>', true);
+  const pr = () => { $("#swPr").style.display = $("#swR").value === "Promesse" ? "" : "none"; };
+  $("#swR").onchange = pr; pr();
+  $("#swNo").onclick = () => openCycle(y.id);
+  $("#swOk").onclick = async () => {
+    const r = $("#swR").value, p = r === "Promesse" ? $("#swP").value : null, a = r === "Promesse" ? Math.round(Number($("#swA").value || 0)) : 0;
+    if (r === "Promesse" && !p) return toast(L("Mete dat kliyan an pwomèt la.", "Indiquez la date promise."), true);
+    if (p && (p < t || p > addDays(t, 60))) return toast(L("Dat pwomès la dwe ant jodi a ak 60 jou.", "La date promise doit être entre aujourd'hui et 60 jours."), true);
+    const o = { id: crypto.randomUUID(), cycle_id: y.id, date_suivi: t, canal: $("#swK").value, resultat: r, motif: $("#swM").value || null, promesse: p, montant_promis: a > 0 ? a : null, note: $("#swN").value.trim() || null, appareil: "app" };
+    await enqueue("suivi", o, L("Kontak ", "Contact ") + (c ? c.prenom + " " + c.nom : "") + " · " + swRezL(r));
+    S.suivi.unshift({ ...o, _local: true, agent_id: S.moi && S.moi.user_id, capture_le: new Date().toISOString() }); save("suivi");
+    toast(L("Kontak la anrejistre ✔", "Contact enregistré ✔")); closeSheet(); render();
+  };
 }
 
 /* ---------- SÈVIS : kanè depo (ADB) ak fon garanti (FDD) ---------- */
@@ -1952,6 +2056,10 @@ function feyWout(fa){
     [pokoDeb.length ? pokoDeb.length + ' nouvo kliyan (pou yo konte nan objektif ou)' : '', prevu.length ? '<b>' + htg(sm(prevu, y => +y.fonds_debloques)) + '</b> · ' + prevu.length + ' cycle pare' : ''].filter(Boolean).join(' · '),
     (pokoDeb.length ? nomsK(pokoDeb) : '') + (prevu.length ? noms(prevu, y => +y.fonds_debloques) : ''), "deb");
   if (ag && rete > 0) ak("", "Chèche nouvo kliyan", 'Ou bezwen <b>' + rete + '</b> ankò pou objektif mwa a (' + konte.length + ' / ' + objK + ') · apeprè ' + Math.ceil(rete / jRete) + ' pa jou', '', "nouvo");
+  const swL = swWork(ag), pJodi = swL.filter(x => x.promJodi), pKase = swL.filter(x => x.promKase);
+  if (pJodi.length || pKase.length) ak(pKase.length ? "u" : "w", L("Swiv pwomès yo", "Suivre les promesses"),
+    [pJodi.length ? pJodi.length + L(" pwomès pou jodi a", " promesses pour aujourd'hui") : "", pKase.length ? '<b>' + pKase.length + L(" pwomès kase", " promesses non tenues") + '</b>' : ""].filter(Boolean).join(" · "),
+    '<div class="fw-l">' + pKase.concat(pJodi).slice(0, 6).map(x => '<button type="button" data-cycle="' + x.y.id + '">' + esc(x.nom) + '<b>' + htg(x.manke + x.kres) + '</b></button>').join("") + '</div>', "swivi");
   const renL = evRenouv(ag).filter(x => x.reco.c !== "r" && x.jou <= 60);
   if (renL.length) ak("", L("Renouvle kliyan ki fin sik yo", "Renouveler les clientes qui ont fini leur cycle"), renL.length + L(" kliyan bon pou renouvle", " clientes bonnes pour renouveler"),
     '<div class="fw-l">' + renL.slice(0, 6).map(x => '<button type="button" data-client="' + x.c.id + '">' + esc(x.c.prenom + " " + x.c.nom) + '<b>' + x.score + '</b></button>').join("") + (renL.length > 6 ? '<button type="button" data-fwgo="ren">+' + (renL.length - 6) + '</button>' : '') + '</div>', "ren");
@@ -1968,6 +2076,7 @@ function feyWout(fa){
 function wireFeyWout(m){
   m.querySelectorAll("[data-fwgo]").forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.fwgo;
     if (g === "nouvo") { S.page = "nouvo"; return render(); }
+    if (g === "swivi") { S.page = "tranzaksyon"; S.txTab = "swivi"; S.swF = "tout"; return render(); }
     if (g === "ren") { S.page = "eval"; S.ev = S.ev || { f: "", q: "" }; S.ev.seg = "ren"; return render(); }
     S.page = "tranzaksyon"; S.txTab = "kont"; S.tkF.st = g === "fen" ? "tout" : g; S.tkF.sort = g === "fen" ? "fen" : "prio"; render(); });
 }
@@ -2192,6 +2301,7 @@ function openCycle(id){
       + '<button class="btn" data-op="Restitution du fonds" type="button">Remèt fon</button>'
       + '<button class="btn sec" data-op="Déblocage du fonds" type="button">Debloke</button>'
       + '<button class="btn sec" data-op="Pénalité" type="button">Penalite</button></div>'
+      + '<button class="btn ghost" id="ySw" type="button" data-notr>📞 ' + L("Anrejistre yon kontak (swivi)", "Enregistrer un contact (suivi)") + '</button>'
       + '<button class="btn ghost" id="yOff" type="button">📅 Kliyan an p ap la yon jou</button>'
       + '<button class="btn ghost" id="yClose" type="button">✅ Fèmen cycle la (kliyan an fini)</button>' : '')
     + (isMgr() && !y._local ? '<div class="btns" style="grid-template-columns:1fr ' + (S.tx.some(t => t.cycle_id === y.id && t.type !== "Annulation") ? "" : "1fr") + ';margin-top:10px" data-notr>'
@@ -2200,6 +2310,8 @@ function openCycle(id){
     + '<h3>Dènye operasyon</h3>' + (hist.length ? hist.map(t => '<div class="row sub" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">' + dmy(t.date_operation) + ' · ' + esc(t.type) + (t._local ? ' · <b>ap tann</b>' : '') + '</span><span class="money">' + htg(t.montant) + '</span></div>').join("") : '<div class="sub">Okenn.</div>'));
   document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => openOp(y, b.dataset.op));
   const o = $("#yOff"); if (o) o.onclick = () => openOff(y);
+  const sw = $("#ySw"); if (sw) sw.onclick = () => openSwivi(y);
+  const hs = swOf(y.id); if (hs.length) { const d = document.createElement("div"); d.setAttribute("data-notr", ""); d.innerHTML = '<h3>' + L("Kontak swivi", "Contacts de suivi") + ' (' + hs.length + ')</h3>' + swHist(hs, 6); $("#sheetBody").appendChild(d); }
   const cl = $("#yClose"); if (cl) cl.onclick = () => closeCycle(y);
   const ed = $("#yEdit"); if (ed) ed.onclick = () => openCycleEdit(y);
   const an = $("#yAnn"); if (an) an.onclick = () => annuleCycle(y);
@@ -2619,13 +2731,14 @@ function renderTranzaksyon(m){
   m.innerHTML = '<div class="row" style="margin:4px 0 10px"><h2 class="grow" style="margin:0">Tranzaksyon</h2><button class="btn" id="tNewC" type="button" style="width:auto;margin:0;padding:10px 14px">➕ Nouvo cycle</button></div>'
     + '<div class="chips" style="margin-bottom:8px"><button class="chip' + (S.txTab === "kont" ? " sel" : "") + '" data-tab="kont" type="button">Kont aktif (' + open.length + ')</button>'
     + '<button class="chip' + (S.txTab === "istorik" ? " sel" : "") + '" data-tab="istorik" type="button">Istorik</button>'
+    + '<button class="chip' + (S.txTab === "swivi" ? " sel" : "") + '" data-tab="swivi" type="button" data-notr>' + L("Swivi", "Suivi") + ' (' + swWork(isMgr() ? S.filtreAgent : "").filter(x => !x.jodiOnly).length + ')</button>'
     + '<button class="chip' + (S.txTab === "sevis" ? " sel" : "") + '" data-tab="sevis" type="button" data-notr>' + L("Sèvis", "Services") + ' (' + S.svK.filter(k => k.statut === "Actif").length + ')</button></div>'
     + '<div class="search"><input id="tQ" type="search" placeholder="🔎 Non, kòd, nimewo kont oswa telefòn…" value="' + esc(S.txQ) + '"></div>'
     + '<div id="tBody"></div>';
   const body = $("#tBody", m);
   body.classList.toggle("tk", S.txTab === "kont");
-  if (S.txTab === "kont") body.innerHTML = renderKontAktif(open, match); else if (S.txTab === "sevis") body.innerHTML = renderSevis(q); else body.innerHTML = renderIstorik(match);
-  wireSevis(m);
+  if (S.txTab === "kont") body.innerHTML = renderKontAktif(open, match); else if (S.txTab === "sevis") body.innerHTML = renderSevis(q); else if (S.txTab === "swivi") body.innerHTML = renderSwivi(q); else body.innerHTML = renderIstorik(match);
+  wireSevis(m); wireSwivi(m);
   const i = $("#tQ", m); i.oninput = () => { S.txQ = i.value; const p = i.selectionStart; renderTranzaksyon(m); hydrate(m); const n = $("#tQ", m); n.focus(); try { n.setSelectionRange(p, p); } catch {} };
   m.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.txTab = b.dataset.tab; renderTranzaksyon(m); hydrate(m); });
   m.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { S.txF[b.dataset.tf] = b.dataset.tv; renderTranzaksyon(m); hydrate(m); });
