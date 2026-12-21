@@ -540,7 +540,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.2 · 21/12/2026";
+const APP_VERSION = "4.3 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -852,7 +852,7 @@ async function sync(manual){
 
 async function pull(){
   const [moi, clients, comptes, cycles, baremes] = await Promise.all([
-    sel("debloke_personnel", "select=user_id,nom,role,telephone,objectif_clients&user_id=eq." + S.session.user_id),
+    sel("debloke_personnel", "select=user_id,nom,role,telephone,objectif_clients,enveloppe&user_id=eq." + S.session.user_id),
     sel("debloke_v_clients", "select=*&order=nom.asc"),
     sel("debloke_comptes", "select=id,numero,numero_ancien,client_id,statut,limite_autorisee,date_ouverture&order=date_ouverture.desc"),
     sel("debloke_v_cycles", "select=*&statut=not.in.(Annulé)&order=date_debut.desc&limit=500"),
@@ -881,7 +881,7 @@ async function pull(){
   } catch (e) { console.warn("validations", e); }
   if (isMgr() || isKes()) {
     const [eq, rp] = await Promise.all([
-      sel("debloke_personnel", "select=user_id,nom,role,telephone,actif,objectif_clients&order=nom.asc"),
+      sel("debloke_personnel", "select=user_id,nom,role,telephone,actif,objectif_clients,enveloppe&order=nom.asc"),
       sel("debloke_remplacements", "select=*&annule=eq.false&au=gte." + addDays(today(), -1) + "&order=du.asc")
     ]);
     S.equipe = eq; S.remplacements = rp; save("equipe"); save("remplacements");
@@ -1110,6 +1110,14 @@ function wireRapoMM(m){
 }
 
 /* ---------- Tablo pèfòmans : objektif mwa a + anvlòp (kòb ajan an genyen nan men l) ---------- */
+// Anvlòp kapital ajan an : alwe (manager fikse l) · sou mache (kapital deyò) · nan men l (alwe − sou mache)
+const envAjan = ag => { const p = (S.moi && S.moi.user_id === ag ? S.moi : null) || S.equipe.find(x => x.user_id === ag); return p ? Number(p.enveloppe || 0) : 0; };
+function anvlopCalc(ag){
+  const sm = S.cycles.filter(y => !/Annulé/.test(y.statut) && !(y.statut === "Terminé")).filter(y => { const c = clientOfCycle(y); return c && (!ag || c.agent_id === ag); });
+  const deyo = sm.map(y => ({ y, k: kapDeyoY(y) })).filter(x => x.k > 0);
+  const E = envAjan(ag), M = deyo.reduce((a, x) => a + x.k, 0), H = E - M;
+  return { E, M, H, n: deyo.length, eta: !E ? "san" : Math.abs(H) < 1 ? "ok" : H > 0 ? "men" : "depase" };
+}
 const TB_OBJ_DEF = 15;                               // nouvo kliyan pa mwa si ajan an pa gen objektif pa l
 const objAjan = ag => { const p = (S.moi && S.moi.user_id === ag ? S.moi : null) || S.equipe.find(x => x.user_id === ag);
   const v = p && p.objectif_clients != null ? Number(p.objectif_clients) : TB_OBJ_DEF; return isFinite(v) ? v : TB_OBJ_DEF; };
@@ -1155,7 +1163,7 @@ function renderTablo(m){
   const mgr = isMgr();
   if (mgr && !S.tbAg) { const a = S.equipe.find(p => p.actif !== false && p.role === "agent"); S.tbAg = a ? a.user_id : ""; }
   const ag = mgr ? S.tbAg : (S.moi && S.moi.user_id);
-  const T = tabloCalc(ag), r = rapoCalc(today(), ag);
+  const T = tabloCalc(ag);
   const atenn = T.o.filter(x => x.eta === "vet").length, pct = Math.round(100 * atenn / T.o.length), C = 2 * Math.PI * 30;
   const nb = n => Number(n || 0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ");
   const mwaNon = ["Janvye","Fevriye","Mas","Avril","Me","Jen","Jiyè","Out","Septanm","Oktòb","Novanm","Desanm"][+T.mwa1.slice(5, 7) - 1];
@@ -1185,18 +1193,31 @@ function renderTablo(m){
     + '<div class="ft" style="margin-top:4px">Kolekte nan mwa a : ' + htg(T.kolekte) + ' · ' + T.open.length + ' cycle aktif</div></div></div></div>'
     + '<button class="btn sec" type="button" data-rmopen style="margin:0 0 12px">📄 ' + L("Rapò mi-mwa", "Rapport mi-mois") + '</button>'
     + '<h3>Objektif mwa a</h3>' + T.o.map(kat).join("")
-    + '<h3>Anvlòp jodi a</h3><div class="card tb-list">'
-    + ln("Fon finans resevwa", htg(r.avOk))
-    + ln("Frè kolekte (kach)", htg(r.fre.esp)) + ln("Penalite (kach)", htg(r.pen.esp)) + ln("Kapital remèt (kach)", htg(r.rem.esp))
-    + ln("Deblokaj (kach)", '<span class="neg">− ' + htg(r.deb.esp) + '</span>')
-    + ln("Kòb ki dwe nan anvlòp la", htg(r.kes), "tot")
-    + ln("Deja valide pa kès", htg(r.valide)) + ln("Ap tann validasyon kès", htg(r.attente))
-    + (r.lotMod ? ln("Lòt mwayen (MonCash…), pa nan anvlòp la", htg(r.lotMod)) : '')
-    + (r.avAt ? ln("Fon finans poko konfime", htg(r.avAt)) : '')
-    + '</div>' + (r.kes < 0 ? '<div class="nt"><b>Atansyon :</b> deblokaj yo depase kòb ou te genyen. Verifye fon finans lan.</div>' : '');
+    + (() => { const V = anvlopCalc(ag), p = V.E ? Math.min(100, Math.round(100 * V.M / V.E)) : 0;
+        const tag = V.eta === "ok" ? '<span class="tag ok">Ekilibre</span>' : V.eta === "men" ? '<span class="tag warn">Pa ekilibre</span>' : V.eta === "depase" ? '<span class="tag err">Depase anvlòp la</span>' : '<span class="tag n">Poko defini</span>';
+        const msg = V.eta === "ok" ? "Tout kòb anvlòp la sou mache ✔" : V.eta === "men" ? "Remete kòb ki nan men w lan sou mache (nouvo deblokaj)." : V.eta === "depase" ? "Kapital sou mache a depase anvlòp la. Pale ak manager a." : "Manager a poko fikse anvlòp ajan sa a.";
+        return '<h3>Anvlòp</h3><div class="obj ' + (V.eta === "ok" ? "vet" : V.eta === "men" ? "jon" : V.eta === "depase" ? "wouj" : "") + '">'
+          + '<div class="oh"><span class="ot">Anvlòp alwe</span>' + tag + '</div><div class="ov">' + nb(V.E) + '<small>HTG</small></div>'
+          + '<div class="pb"><i style="width:' + p + '%"></i></div>'
+          + '<div class="card tb-list" style="box-shadow:none;background:var(--tile);margin:12px 0 0">'
+          + ln("Sou mache (" + V.n + " cycle)", htg(V.M))
+          + ln("Tounen nan men w", '<span class="' + (V.H < 0 ? "neg" : "") + '">' + htg(V.H) + '</span>', "tot") + '</div>'
+          + '<div class="os" style="margin-top:8px">' + msg + '</div>'
+          + (mgr && ag ? '<button class="btn sec" type="button" data-tbenv style="margin:12px 0 0;padding:10px">✎ Chanje anvlòp ajan sa a</button>' : '') + '</div>'; })();
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.tbDet = ""; render(); });
   m.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const k = b.dataset.tb; S.tbDet = S.tbDet === k ? "" : k; render(); });
   const ro = m.querySelector("[data-rmopen]"); if (ro) ro.onclick = () => { S.page = "rapomm"; render(); };
+  const be = m.querySelector("[data-tbenv]");
+  if (be) be.onclick = async () => {
+    if (!S.online) return toast("Fòk ou gen entènèt pou chanje anvlòp la.", true);
+    const p = S.equipe.find(x => x.user_id === ag);
+    const v = await ask({ icon: "q", title: "Anvlòp kapital ajan an (HTG)", msg: "Pou " + (p ? p.nom : "ajan sa a") + " : kantite kòb li genyen pou l mete sou mache.", input: { type: "number", value: envAjan(ag) }, ok: "Anrejistre" });
+    if (v === null || v === undefined) return;
+    const n = Number(String(v).replace(/\s/g, "").replace(",", "."));
+    if (!(n >= 0)) return toast("Montan anvlòp la pa bon.", true);
+    try { await rpc("debloke_enveloppe_set", { p_user: ag, p_montant: n }); if (p) p.enveloppe = n; if (S.moi && S.moi.user_id === ag) S.moi.enveloppe = n; save("equipe"); toast("Anvlòp la anrejistre ✔"); render(); }
+    catch (err) { toast(err.message || String(err), true); }
+  };
   const bo = m.querySelector("[data-tbobj]");
   if (bo) bo.onclick = async e => {
     e.stopPropagation();

@@ -14,6 +14,8 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    [/^Sou mache \((\d+) cycle\)$/, function (m, n) { return "Sur le marché (" + n + (n > 1 ? " cycles)" : " cycle)"); }],
+    [/^Pou (.+) : kantite kòb li genyen pou l mete sou mache\.$/, "Pour $1 : montant dont il dispose pour mettre sur le marché."],
     [/^Enskri (\d\d\/\d\d\/\d{4}) · premye deblokaj (\d\d\/\d\d\/\d{4})$/, "Inscrit le $1 · 1er déblocage le $2"],
     [/^Enskri (\d\d\/\d\d\/\d{4}) · poko debloke$/, "Inscrit le $1 · pas encore débloqué"],
     [/^Enskri (\d\d\/\d\d\/\d{4}) · debloke$/, "Inscrit le $1 · débloqué"],
@@ -77,6 +79,23 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Anvlòp", "Enveloppe"],
+    ["Anvlòp alwe", "Enveloppe allouée"],
+    ["Ekilibre", "Équilibrée"],
+    ["Pa ekilibre", "Non équilibrée"],
+    ["Depase anvlòp la", "Enveloppe dépassée"],
+    ["Poko defini", "Non définie"],
+    ["Tounen nan men w", "Revenu dans vos mains"],
+    ["Tout kòb anvlòp la sou mache ✔", "Tout l'argent de l'enveloppe est sur le marché ✔"],
+    ["Remete kòb ki nan men w lan sou mache (nouvo deblokaj).", "Remettez l'argent en main sur le marché (nouveaux déblocages)."],
+    ["Kapital sou mache a depase anvlòp la. Pale ak manager a.", "Le capital sur le marché dépasse l'enveloppe. Parlez au manager."],
+    ["Manager a poko fikse anvlòp ajan sa a.", "Le manager n'a pas encore fixé l'enveloppe de cet agent."],
+    ["✎ Chanje anvlòp ajan sa a", "✎ Modifier l'enveloppe de cet agent"],
+    ["Fòk ou gen entènèt pou chanje anvlòp la.", "Il faut Internet pour modifier l'enveloppe."],
+    ["Anvlòp kapital ajan an (HTG)", "Enveloppe de capital de l'agent (HTG)"],
+    ["Montan anvlòp la pa bon.", "Montant d'enveloppe invalide."],
+    ["Anvlòp la anrejistre ✔", "Enveloppe enregistrée ✔"],
+    ["Se manager, responsable oswa admin sèlman ki ka chanje anvlòp yon ajan.", "Seul un manager, un responsable ou un admin peut modifier l'enveloppe d'un agent."],
     ["Sou bon wout", "En bonne voie"],
     ["Wè lis la ▾", "Voir la liste ▾"],
     ["Kache lis la ▴", "Masquer la liste ▴"],
