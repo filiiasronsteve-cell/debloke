@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.7"></script>
+<script src="i18n.js?v=5.8"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -85,6 +85,7 @@ input,select,textarea{width:100%;padding:12px;border:1.5px solid var(--line);bor
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)}
 .big{font-size:26px;font-weight:800;text-align:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips[style*="nowrap"] .chip{flex:none;white-space:nowrap}.chips[style*="nowrap"]::-webkit-scrollbar{display:none}
 .chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 12px;font-weight:700;cursor:pointer}
 .chip.sel{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 .search{position:sticky;top:0}
@@ -544,7 +545,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.7 · 21/12/2026";
+const APP_VERSION = "5.8 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1564,7 +1565,7 @@ function renderSwivi(q){
     + kk(L("Kòb ki an jwe", "Montant en jeu"), G(dwe), L("frè an reta + kapital", "frais en retard + capital"), dwe ? "ko" : "")
     + kk(L("Pwomès kase", "Promesses non tenues"), n.kase, "", n.kase ? "ko" : "ok") + kk(L("Kontak jodi a", "Contacts du jour"), kj, n.jodi + L(" frè jodi a poko antre", " frais du jour pas encore encaissés")) + '</div></div>'
     + (isMgr() && S.equipe.length ? agentPicker("data-ta", fa) : '')
-    + '<div class="chips" style="margin:6px 0 8px">' + [["tout", L("Pwoblèm", "Problèmes"), n.tout], ["kapital", L("Kapital deyò", "Capital dehors"), n.kapital], ["reta", L("Frè an reta", "Frais en retard"), n.reta], ["kase", L("Pwomès kase", "Promesses non tenues"), n.kase], ["prom", L("Pwomès aktif", "Promesses actives"), n.prom], ["jame", L("Poko kontakte", "Jamais contactées"), n.jame], ["jodi", L("Frè jodi a", "Frais du jour"), n.jodi]]
+    + '<div class="chips" style="margin:6px 0 8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none">' + [["tout", L("Pwoblèm", "Problèmes"), n.tout], ["kapital", L("Kapital deyò", "Capital dehors"), n.kapital], ["reta", L("Frè an reta", "Frais en retard"), n.reta], ["kase", L("Pwomès kase", "Promesses non tenues"), n.kase], ["prom", L("Pwomès aktif", "Promesses actives"), n.prom], ["jame", L("Poko kontakte", "Jamais contactées"), n.jame], ["jodi", L("Frè jodi a", "Frais du jour"), n.jodi]]
       .map(x => '<button type="button" class="chip' + (f === x[0] ? " sel" : "") + '" data-swf="' + x[0] + '">' + x[1] + ' (' + x[2] + ')</button>').join("") + '</div>'
     + (rows.length ? rows.map(x => {
       const kT = x.kind === "kapital" ? '<span class="tag err">' + L("Kapital deyò", "Capital dehors") + '</span>' : x.kind === "reta" ? '<span class="tag warn">' + L("Frè an reta", "Frais en retard") + '</span>' : '<span class="tag n">' + L("Frè jodi a", "Frais du jour") + '</span>';
@@ -1659,7 +1660,7 @@ function renderSevis(q){
     + kk(L("Kont ak pwoblèm", "Comptes à problème"), n.pwoblem, L("kontwòl", "contrôle"), n.pwoblem ? "ko" : "ok") + '</div></div>'
     + (isMgr() && S.equipe.length ? agentPicker("data-ta", fa) : '')
     + '<div class="chips" style="margin:6px 0">' + [["", L("Tout", "Tous")], ["depot", "🐷 " + L("Depo", "Dépôt")], ["fdg", "🛡️ " + L("Fon garanti", "Fonds de garantie")]].map(x => '<button type="button" class="chip' + (S.svF.t === x[0] ? " sel" : "") + '" data-svt="' + x[0] + '">' + x[1] + '</button>').join("") + '</div>'
-    + '<div class="chips" style="margin-bottom:8px">' + [["tout", L("Tout", "Tous")], ["aktif", L("Aktif", "Actifs")], ["solde", L("Ak solde", "Avec solde")], ["domi", L("San mouvman", "Sans mouvement")], ["pwoblem", L("Pwoblèm", "Problèmes")]].map(x => '<button type="button" class="chip' + (f === x[0] ? " sel" : "") + '" data-svf="' + x[0] + '">' + x[1] + ' (' + n[x[0]] + ')</button>').join("") + '</div>'
+    + '<div class="chips" style="margin-bottom:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none">' + [["tout", L("Tout", "Tous")], ["aktif", L("Aktif", "Actifs")], ["solde", L("Ak solde", "Avec solde")], ["domi", L("San mouvman", "Sans mouvement")], ["pwoblem", L("Pwoblèm", "Problèmes")]].map(x => '<button type="button" class="chip' + (f === x[0] ? " sel" : "") + '" data-svf="' + x[0] + '">' + x[1] + ' (' + n[x[0]] + ')</button>').join("") + '</div>'
     + (svCan() ? '<div class="sub" style="margin:0 0 8px">' + L("Pou ouvri yon kanè oswa yon fon garanti : louvri fich kliyan an (Kliyan › non li › Sèvis).", "Pour ouvrir un carnet ou un fonds de garantie : ouvrez la fiche de la cliente (Clients › nom › Services).") + '</div>' : '')
     + (L2.length ? L2.map(a => svCard(a.k, true)).join("") : '<div class="empty">' + L("Pa gen kont sèvis nan filtè sa a.", "Aucun compte de service dans ce filtre.") + '</div>') + '</div>';
 }
@@ -1946,7 +1947,7 @@ function finBRH(R, P, Q, B, A, mL){
     + '<li><b>Trésorerie</b> : montant calculé, à rapprocher du solde réel (caisse, MonCash, banque).</li>'
     + '<li><b>Dépôts et fonds de garantie</b> : sommes confiées par les clientes (carnets ADB, fonds FDD), comptées en trésorerie et en dettes envers elles.</li>'
     + '<li><b>Validation</b> : document de travail, à faire valider par un comptable agréé (OCPAH) avant tout dépôt officiel.</li></ul>';
-  h += '<h4>' + L("Tèm yo · sa chak liy vle di", "Glossaire") + '</h4>' + finTab([["Produits financiers", "Tout kòb kredi a rapòte : frè (enterè) ak penalite kliyan yo peye."], ["Marge financière", "Produits financiers − charges financières (enterè nou peye)."], ["Charges d'exploitation", "Depans pou fè biznis la mache : komisyon, transpò, kat, lwaye…"], ["Amortissement", "Pati nan pri yon ekipman (telefòn, moto) ou konte chak mwa pandan li sèvi."], ["Résultat brut d'exploitation", "Benefis la anvan risk kliyan an reta yo."], ["Provision spécifique", "Rezèv pou kapital yon kliyan an reta ka fè nou pèdi. Se pa kòb ki soti nan kès."], ["Provision générale 1 %", "Ti rezèv sou kliyan ki a jou yo."], ["Coût du risque", "Total dotasyon nèt pou provizyon + pèt nan mwa a."], ["Report à nouveau", "Benefis ane fiskal ki pase yo ki rete nan DEBLOKE."], ["Résultat de l'exercice", "Benefis depi 1ye oktòb."], ["Hors bilan", "Kòb kliyan yo dwe men ki pa konte kòm byen paske yo poko peye."], ["Flux de trésorerie", "Kijan kès la chanje : kòb ki antre ak kòb ki soti."], ["PAR", "Kapital kliyan an reta / tout kapital deyò."]]
+  h += '<h4>' + L("Tèm yo · sa chak liy vle di", "Glossaire") + '</h4>' + finTab([["Produits financiers", L("Tout kòb kredi a rapòte : frè (enterè) ak penalite kliyan yo peye.", "Tout ce que le crédit rapporte : frais (intérêts) et pénalités payés par les clientes.")], ["Marge financière", L("Produits financiers − charges financières (enterè nou peye).", "Produits financiers − charges financières (intérêts que nous payons).")], ["Charges d'exploitation", L("Depans pou fè biznis la mache : komisyon, transpò, kat, lwaye…", "Dépenses pour faire tourner l'activité : commissions, transport, cartes, loyer…")], ["Amortissement", L("Pati nan pri yon ekipman (telefòn, moto) ou konte chak mwa pandan li sèvi.", "Part du prix d'un équipement (téléphone, moto) comptée chaque mois pendant son utilisation.")], ["Résultat brut d'exploitation", L("Benefis la anvan risk kliyan an reta yo.", "Le bénéfice avant le risque des clientes en retard.")], ["Provision spécifique", L("Rezèv pou kapital yon kliyan an reta ka fè nou pèdi. Se pa kòb ki soti nan kès.", "Réserve pour le capital qu'une cliente en retard pourrait nous faire perdre. Ce n'est pas de l'argent qui sort de la caisse.")], ["Provision générale 1 %", L("Ti rezèv sou kliyan ki a jou yo.", "Petite réserve sur les clientes à jour.")], ["Coût du risque", L("Total dotasyon nèt pou provizyon + pèt nan mwa a.", "Total des dotations nettes aux provisions + pertes du mois.")], ["Report à nouveau", L("Benefis ane fiskal ki pase yo ki rete nan DEBLOKE.", "Bénéfices des exercices précédents restés dans DEBLOKE.")], ["Résultat de l'exercice", L("Benefis depi 1ye oktòb.", "Bénéfice depuis le 1er octobre.")], ["Hors bilan", L("Kòb kliyan yo dwe men ki pa konte kòm byen paske yo poko peye.", "Sommes dues par les clientes mais non comptées comme actif tant qu'elles ne sont pas payées.")], ["Flux de trésorerie", L("Kijan kès la chanje : kòb ki antre ak kòb ki soti.", "Comment la caisse évolue : argent qui entre et argent qui sort.")], ["PAR", L("Kapital kliyan an reta / tout kapital deyò.", "Capital des clientes en retard / tout le capital dehors.")]]
     .map(x => '<tr><td><b>' + esc(x[0]) + '</b></td><td>' + esc(x[1]) + '</td></tr>')) + '</div>';
   return h;
 }
@@ -2046,9 +2047,9 @@ function renderFinans(m){
   const R = S.fin.data[S.fin.mwa], mi = +S.fin.mwa.slice(5, 7) - 1, an = S.fin.mwa.slice(0, 4);
   const segs = [["rez", L("Rezilta", "Résultat")], ["bil", L("Bilan", "Bilan")], ["rapo", L("Rapò ofisyèl", "Rapport officiel")], ["brh", "Rapport BRH"], ["ajan", L("Ajan", "Agents")], ["evo", L("Evolisyon", "Évolution")], ["dep", L("Depans", "Dépenses")], ["kap", L("Kapital ak anvlòp", "Capital et enveloppes")], ["kes", L("Kès prè", "Caisse prêt")], ["gid", L("Gid", "Guide")]];
   let h = '<div data-notr><div class="row" style="margin:4px 0 10px" data-noprint><h2 class="grow" style="margin:0">' + L("Finans", "Finances") + '</h2>'
-    + (R ? '<button class="btn sec" type="button" data-finprint style="width:auto;margin:0;padding:9px 14px" data-noprint>🖨️ ' + L("Enprime", "Imprimer") + '</button>' : '') + '</div>'
+    + (R && !["kes", "gid"].includes(S.fin.seg) ? '<button class="btn sec" type="button" data-finprint style="width:auto;margin:0;padding:9px 14px" data-noprint>🖨️ ' + L("Enprime", "Imprimer") + '</button>' : '') + '</div>'
     + '<div class="tk-st" data-noprint>' + segs.map(x => '<button type="button" class="chip' + (S.fin.seg === x[0] ? " sel" : "") + '" data-finseg="' + x[0] + '">' + x[1] + '</button>').join("") + '</div>'
-    + '<div class="rm-p" data-noprint><button type="button" class="chip" data-finm="-1">‹</button><b style="min-width:130px;text-align:center">' + L(MWA_HT[mi], MWA_FR[mi]) + ' ' + an + '</b><button type="button" class="chip" data-finm="1">›</button></div>';
+    + (["kes", "gid"].includes(S.fin.seg) ? '<div hidden>' : '') + '<div class="rm-p" data-noprint><button type="button" class="chip" data-finm="-1">‹</button><b style="min-width:130px;text-align:center">' + L(MWA_HT[mi], MWA_FR[mi]) + ' ' + an + '</b><button type="button" class="chip" data-finm="1">›</button></div>' + (["kes", "gid"].includes(S.fin.seg) ? '</div>' : '');
   if (S.fin.seg === "kes") {
     const rr = () => { if (S.page === "fin" && S.fin.seg === "kes") render(); };
     m.innerHTML = h + renderKesPre(rr) + '</div>'; wireFinans(m); wireKesPre(m, rr); return;
@@ -3789,9 +3790,9 @@ function agentPicker(attr, cur, opts = {}){
   const it = (id, nom, inner, c, cnt) => '<button type="button" ' + attr + '="' + id + '" class="' + (cur === id ? "sel" : "") + '" aria-pressed="' + (cur === id) + '" style="--c:' + c + '">'
     + '<span class="ci">' + inner + (cnt != null ? '<span class="bd">' + cnt + '</span>' : '') + '</span><span class="nm">' + esc(nom) + '</span></button>';
   const cible = cur ? S.equipe.find(p => p.user_id === cur) : null;
-  return '<div class="agf-h"><b>' + (cible ? esc(cible.nom) : "Tout ekip la") + '</b><span>' + ppl.length + ' moun · ' + (cur ? n(cur) : actifs.length) + ' cycle aktif</span></div>'
-    + '<div class="agf" role="group" aria-label="Filtre pa ajan">'
-    + (opts.noAll ? '' : it("", "Tout", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.6 3.6 5.2"/></svg>', "var(--brand)", null))
+  return '<div class="agf-h" data-notr><b>' + (cible ? esc(cible.nom) : L("Tout ekip la", "Toute l'équipe")) + '</b><span>' + ppl.length + L(" moun · ", " personnes · ") + (cur ? n(cur) : actifs.length) + L(" cycle aktif", " cycles actifs") + '</span></div>'
+    + '<div class="agf" role="group" aria-label="Filtre pa ajan" data-notr>'
+    + (opts.noAll ? '' : it("", L("Tout", "Tous"), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.6 3.6 5.2"/></svg>', "var(--brand)", null))
     + ppl.map(p => it(p.user_id, p.nom, ini(p.nom), agColor(p.user_id), n(p.user_id))).join("") + '</div>';
 }
 const agColor = id => { const i = S.equipe.findIndex(p => p.user_id === id); return AG_COL[(i < 0 ? 0 : i) % AG_COL.length]; };
