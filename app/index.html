@@ -382,6 +382,23 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 .th.sel{border-color:var(--brand)}
 .th .pv{height:84px;border-radius:12px;position:relative;overflow:hidden;margin-bottom:6px}
 .th .pv i{position:absolute;left:8px;right:8px;border-radius:6px}
+/* Tranzaksyon : filtè kont aktif */
+.tk-kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.tk-kpi .c{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;min-width:0}
+.tk-kpi .l{font-size:11.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.tk-kpi .v{font-family:var(--font-num);font-size:24px;font-weight:800;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.tk-kpi .v small{font-size:13px;color:var(--muted);margin-left:3px}.tk-kpi .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.tk-kpi .v.err{color:var(--err)}
+.tk-seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:14px;padding:4px;gap:4px;margin:0 0 10px}
+.tk-seg button{border:0;background:none;border-radius:11px;padding:10px 6px;font-weight:700;cursor:pointer;color:var(--muted)}
+.tk-seg button.sel{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.tk-bar{display:flex;gap:8px;align-items:center;margin:0 0 8px}.tk-bar .search{flex:1;margin:0}
+.tk-bar select{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;font:inherit;font-weight:600;flex:1;min-width:0}
+.tk-st{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.tk-st::-webkit-scrollbar{display:none}
+.tk-st .chip{white-space:nowrap;flex:none;padding:7px 11px;font-size:13px}
+.tk-st .chip b{font-family:var(--font-num);margin-left:4px;opacity:.85}
+.tk-sum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:6px 2px 10px}
+.tk-sum b{font-size:16px}.tk-sum span{font-size:13px;color:var(--muted)}.tk-sum span b{font-size:13px;color:var(--err)}
 /* Tablo pèfòmans ajan */
 .obj{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin:0 0 10px;border-left:5px solid var(--line)}
 .obj.vet{border-left-color:var(--ok)}.obj.jon{border-left-color:var(--warn)}.obj.wouj{border-left-color:var(--err)}
@@ -468,7 +485,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.6 · 21/12/2026";
+const APP_VERSION = "3.7 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -868,6 +885,13 @@ const cyclesOfCompte = kid => S.cycles.filter(y => y.compte_id === kid);
 const cyclesOfClient = cid => comptesOf(cid).flatMap(k => cyclesOfCompte(k.id));
 const clientOfCycle = y => { const k = S.comptes.find(k => k.id === y.compte_id); return k && clientById(k.client_id); };
 const isOpen = y => !/Terminé|Annulé/.test(y.statut);
+// Eta peman yon cycle jodi a (menm règ ak Tablo a)
+const jodiKonteY = y => { const j = today(), w = new Date(j + "T12:00:00").getDay();
+  return y.date_debut <= j && j <= (y.date_limite || j) && !(y.jours_repos || []).map(Number).includes(w) && !(w === 0 && y.dimanches_exclus !== false); };
+const deblokeY = y => +y.fonds_decaisse > 0;
+const freAvanY = y => deblokeY(y) ? Math.max(0, +y.frais_en_retard - (jodiKonteY(y) ? +y.frais_journalier : 0)) : 0;
+const kapDeyoY = y => Math.max(0, +y.fonds_decaisse - (+y.fonds_debloques - +y.fonds_a_restituer));
+const kapRetaY = y => !!(y.date_limite && y.date_limite < today() && kapDeyoY(y) > 0);
 const pendingFor = id => S.outbox.some(i => i.status !== "done" && (i.payload.p_id === id || i.payload.p_client === id || i.payload.id === id));
 
 /* ================= EKRAN ================= */
@@ -1590,24 +1614,62 @@ function renderTranzaksyon(m){
   m.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.txTab = b.dataset.tab; renderTranzaksyon(m); hydrate(m); });
   m.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { S.txF[b.dataset.tf] = b.dataset.tv; renderTranzaksyon(m); hydrate(m); });
   m.querySelectorAll("[data-ta]").forEach(b => b.onclick = () => { S.filtreAgent = b.dataset.ta; renderTranzaksyon(m); hydrate(m); });
+  m.querySelectorAll("[data-tkst]").forEach(b => b.onclick = () => { S.tkF.st = b.dataset.tkst; renderTranzaksyon(m); hydrate(m); });
+  m.querySelectorAll("[data-tkpot]").forEach(b => b.onclick = () => { S.tkF.pot = b.dataset.tkpot; renderTranzaksyon(m); hydrate(m); });
+  const so = $("#tkSort", m); if (so) so.onchange = () => { S.tkF.sort = so.value; renderTranzaksyon(m); hydrate(m); };
   m.querySelectorAll("[data-qop]").forEach(b => b.onclick = e => { e.stopPropagation(); const y = S.cycles.find(x => x.id === b.dataset.cy); if (y) openOp(y, b.dataset.qop); });
   $("#tNewC", m).onclick = openCyclePicker;
 }
 
-/* Onglè "Kont aktif" : chak cycle ak bouton operasyon yo dirèkteman */
+/* Onglè "Kont aktif" : chif jodi a, pòtfèy, triye, filtè estati, epi bouton operasyon yo */
+S.tkF = { st: "tout", sort: "prio", pot: "mwen" };
+const TK_ST = [["tout", "Tout"], ["jodi", "Peman jodi a"], ["poko", "Poko peye"], ["peye", "Peye jodi a"], ["reta", "An reta"], ["deb", "Pou debloke"]];
+const TK_SORT = [["prio", "Priyorite (jodi a anvan)"], ["reta", "Pi gwo reta"], ["fen", "Dat fen"], ["non", "Non (A → Z)"], ["remet", "Kapital pou remèt"]];
 function renderKontAktif(open, match){
-  const list = open.filter(y => match(clientOfCycle(y), y));
-  const ord = y => (+y.frais_en_retard > 0 ? 0 : 1);
-  list.sort((a, b) => ord(a) - ord(b) || String(a.date_limite).localeCompare(String(b.date_limite)));
-  if (!list.length) return '<div class="empty">' + (open.length ? "Pa jwenn kont." : "Pa gen cycle aktif. Peze « ➕ Nouvo cycle ».") + '</div>';
-  return list.map(y => {
-    const c = clientOfCycle(y), late = +y.frais_en_retard > 0, rest = Math.max(0, +y.fonds_a_restituer), aDeb = +y.fonds_debloques - (+y.fonds_decaisse || 0);
-    const due = late ? +y.frais_en_retard : +y.frais_journalier;
+  const me = S.moi && S.moi.user_id, mgr = isMgr(), f = S.tkF, jodi = today(), fa = mgr ? S.filtreAgent : "";
+  // Pòtfèy : ajan an (pa l / tout sa l wè, ranplasman ladan) · manager (ajan chwazi a)
+  const nMwen = open.filter(y => { const c = clientOfCycle(y); return c && c.agent_id === me; }).length;
+  const scope = open.filter(y => { const c = clientOfCycle(y); if (!c) return false;
+    return mgr ? (!fa || c.agent_id === fa) : (f.pot === "tout" || c.agent_id === me); });
+  // Peman jodi a pa cycle
+  const ann = annuleSet(S.tx), peye = {};
+  S.tx.forEach(t => { if (t.type === "Paiement frais" && t.date_operation === jodi && !ann.has(t.id)) { const p = peye[t.cycle_id] || (peye[t.cycle_id] = { m: 0, h: "" }); p.m += Number(t.montant); if (String(t.capture_le) > p.h) p.h = String(t.capture_le); } });
+  const E = y => { const du = deblokeY(y) && jodiKonteY(y), pj = !!peye[y.id], rk = freAvanY(y) + (kapRetaY(y) ? kapDeyoY(y) : 0);
+    return { du, pj, rk, reta: rk > 0, deb: !deblokeY(y) && +y.fonds_debloques > 0 }; };
+  scope.forEach(y => { y._e = E(y); });
+  const T = { tout: y => true, jodi: y => y._e.du, poko: y => y._e.du && !y._e.pj, peye: y => y._e.pj, reta: y => y._e.reta, deb: y => y._e.deb };
+  // Chif anlè (pou pòtfèy la)
+  const kol = S.tx.filter(t => !ann.has(t.id) && t.date_operation === jodi && ["Paiement frais", "Pénalité", "Restitution du fonds"].includes(t.type) && scope.some(y => y.id === t.cycle_id)).reduce((a, t) => a + Number(t.montant), 0);
+  const nDu = scope.filter(T.jodi).length, nPj = scope.filter(y => y._e.du && y._e.pj).length;
+  const rek = scope.reduce((a, y) => a + y._e.rk, 0), nRet = scope.filter(T.reta).length;
+  // Lis la
+  const list = scope.filter(T[f.st] || T.tout).filter(y => match(clientOfCycle(y), y));
+  const nomC = y => { const c = clientOfCycle(y); return c ? (c.prenom + " " + c.nom).toLowerCase() : ""; };
+  const prio = y => y._e.reta ? 0 : y._e.du && !y._e.pj ? 1 : y._e.deb ? 2 : y._e.pj ? 3 : 4;
+  const SORT = { prio: (a, b) => prio(a) - prio(b) || b._e.rk - a._e.rk || String(a.date_limite).localeCompare(String(b.date_limite)),
+    reta: (a, b) => b._e.rk - a._e.rk || nomC(a).localeCompare(nomC(b)), fen: (a, b) => String(a.date_limite).localeCompare(String(b.date_limite)),
+    non: (a, b) => nomC(a).localeCompare(nomC(b)), remet: (a, b) => (+b.fonds_a_restituer) - (+a.fonds_a_restituer) };
+  list.sort(SORT[f.sort] || SORT.prio);
+  const lt = (TK_ST.find(x => x[0] === f.st) || TK_ST[0])[1], sRek = list.reduce((a, y) => a + y._e.rk, 0);
+  let html = '<div class="tk-kpi"><div class="c"><div class="l">Kolekte jodi a</div><div class="v">' + htg(kol).replace(" HTG", "<small>HTG</small>") + '</div><div class="s">' + nPj + ' / ' + nDu + ' kliyan peye</div></div>'
+    + '<div class="c"><div class="l">Pou rekipere</div><div class="v' + (rek > 0 ? " err" : "") + '">' + htg(rek).replace(" HTG", "<small>HTG</small>") + '</div><div class="s">' + nRet + ' kont an reta</div></div></div>'
+    + (mgr ? (S.equipe.length ? agentPicker("data-ta", fa) : '')
+      : '<div class="tk-seg" role="tablist"><button type="button" data-tkpot="mwen" class="' + (f.pot === "mwen" ? "sel" : "") + '">Pòtfèy mwen · ' + nMwen + '</button><button type="button" data-tkpot="tout" class="' + (f.pot === "tout" ? "sel" : "") + '">Tout kliyan · ' + open.length + '</button></div>')
+    + '<div class="tk-bar"><label class="sub" for="tkSort" style="white-space:nowrap">Triye pa</label><select id="tkSort">' + TK_SORT.map(o => '<option value="' + o[0] + '"' + (f.sort === o[0] ? " selected" : "") + '>' + o[1] + '</option>').join("") + '</select></div>'
+    + '<div class="tk-st" role="group" aria-label="Filtè estati">' + TK_ST.map(o => '<button type="button" class="chip' + (f.st === o[0] ? " sel" : "") + '" data-tkst="' + o[0] + '">' + o[1] + '<b>' + scope.filter(T[o[0]]).length + '</b></button>').join("") + '</div>'
+    + '<div class="tk-sum"><b>' + lt + '</b><span>' + list.length + ' kont' + (sRek > 0 ? ' · <b>' + htg(sRek) + '</b> pou rekipere' : '') + '</span></div>';
+  if (!list.length) return html + '<div class="empty">' + (open.length ? "Pa gen kont pou filtè sa a." : "Pa gen cycle aktif. Peze « ➕ Nouvo cycle ».") + '</div>';
+  return html + list.map(y => {
+    const c = clientOfCycle(y), e = y._e, rest = Math.max(0, +y.fonds_a_restituer), aDeb = +y.fonds_debloques - (+y.fonds_decaisse || 0);
+    const due = +y.frais_en_retard > 0 ? +y.frais_en_retard : +y.frais_journalier, p = peye[y.id];
+    let hr = ""; if (p) try { hr = new Date(p.h).toLocaleTimeString("fr-HT", { hour: "2-digit", minute: "2-digit" }); } catch {}
+    const tag = e.reta ? '<span class="tag err">An reta ' + htg(e.rk) + '</span>' : e.deb ? '<span class="tag n">Pou debloke</span>'
+      : p ? '<span class="tag ok">Peye ' + (hr || "jodi a") + '</span>' : e.du ? '<span class="tag warn">Poko peye</span>' : '<span class="tag ok">Ajou</span>';
     return '<div class="card"><div class="row" data-cycle="' + y.id + '" style="cursor:pointer">' + (c ? avatar(c) : '')
       + '<div class="grow"><div class="name" style="font-size:15px">' + esc(c ? c.prenom + " " + c.nom : "Kliyan") + '</div>'
       + '<div class="sub">' + kodHtml(c && c.code_client, y._local ? "Nouvo cycle" : y.numero, htg(y.frais_journalier) + "/jou") + '</div>'
-      + '<div class="sub">Jou ' + (y.jours_consommes || 0) + '/' + y.nb_jours_prevu + ' · pou remèt <b class="money">' + htg(rest) + '</b>' + (isMgr() && c && c.agent_id ? ' · 👤 ' + esc(nomAgent(c.agent_id)) : '') + '</div>' + etaSpan(c) + '</div>'
-      + (late ? '<span class="tag warn">Reta ' + htg(y.frais_en_retard) + '</span>' : y.statut === "Prévu" ? '<span class="tag n">Pou debloke</span>' : '<span class="tag ok">Ajou</span>') + '</div>'
+      + '<div class="sub">Jou ' + (y.jours_consommes || 0) + '/' + y.nb_jours_prevu + ' · fen ' + dmy(y.date_limite) + ' · pou remèt <b class="money">' + htg(rest) + '</b>' + ((mgr || (f.pot === "tout" && c && c.agent_id !== me)) && c && c.agent_id ? ' · 👤 ' + esc(nomAgent(c.agent_id)) : '') + '</div>' + etaSpan(c) + '</div>'
+      + tag + '</div>'
       + '<div class="btns" style="grid-template-columns:repeat(' + (aDeb > 0 ? 3 : 2) + ',1fr);margin-top:10px">'
       + '<button class="btn" style="padding:10px 4px;font-size:14px" data-qop="Paiement frais" data-cy="' + y.id + '" type="button">💵 Frè ' + htg(due) + '</button>'
       + '<button class="btn sec" style="padding:10px 4px;font-size:14px" data-qop="Restitution du fonds" data-cy="' + y.id + '" type="button">↩️ Remèt</button>'

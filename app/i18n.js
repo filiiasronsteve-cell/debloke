@@ -14,6 +14,15 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    // Tranzaksyon : filtè kont aktif
+    [/(\d+) \/ (\d+) kliyan peye/g, "$1 / $2 clients payés"],
+    [/(\d+) kont an reta/g, function (m, n) { return n + (n > 1 ? " comptes en retard" : " compte en retard"); }],
+    [/Pòtfèy mwen · (\d+)/g, "Mon portefeuille · $1"],
+    [/Tout kliyan · (\d+)/g, "Tous les clients · $1"],
+    [/(\d+) kont · /g, function (m, n) { return n + (n > 1 ? " comptes · " : " compte · "); }],
+    [/^(\d+) kont$/, function (m, n) { return n + (n > 1 ? " comptes" : " compte"); }],
+    [/^An reta (.+)$/, "En retard $1"],
+    [/^Peye (\d\d:\d\d)$/, "Payé $1"],
     [/^Vèsyon ou genyen : /, "Votre version : "],
     [/^Ou deja gen dènye vèsyon an \((.+)\) ✔$/, "Vous avez déjà la dernière version ($1) ✔"],
     // Tablo pèfòmans
@@ -59,6 +68,22 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Pou rekipere", "À récupérer"],
+    ["pou rekipere", "à récupérer"],
+    ["Triye pa", "Trier par"],
+    ["Priyorite (jodi a anvan)", "Priorité (aujourd'hui d'abord)"],
+    ["Pi gwo reta", "Plus gros retard"],
+    ["Dat fen", "Date de fin"],
+    ["Non (A → Z)", "Nom (A → Z)"],
+    ["Kapital pou remèt", "Capital à rembourser"],
+    ["Peman jodi a", "Paiement aujourd'hui"],
+    ["Poko peye", "Pas encore payé"],
+    ["Peye jodi a", "Payé aujourd'hui"],
+    ["An reta", "En retard"],
+    ["Pou debloke", "À débloquer"],
+    ["Pa gen kont pou filtè sa a.", "Aucun compte pour ce filtre."],
+    ["Filtè estati", "Filtre de statut"],
+    ["Kolekte jodi a", "Collecte du jour"],
     ["⬆️ Mete app la ajou", "⬆️ Mettre à jour l'application"],
     ["Fòk ou gen entènèt pou mete app la ajou.", "Il faut Internet pour mettre à jour l'application."],
     ["Ap verifye…", "Vérification…"],
