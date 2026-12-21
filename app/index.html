@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.5"></script>
+<script src="i18n.js?v=5.6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -544,7 +544,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.5 · 21/12/2026";
+const APP_VERSION = "5.6 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1138,6 +1138,112 @@ function wireRapoMM(m){
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; rl(); });
   const bk = m.querySelector("[data-rmback]"); if (bk) bk.onclick = () => { S.page = "tablo"; render(); };
   const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
+}
+
+/* ---------- KÈS PRÈ JOUNALYE (biwo) ---------- */
+S.kp = { d: "", data: {}, load: false, err: "" };
+async function kpLoad(d, force){
+  if (S.kp.load || !S.online) return;
+  if (S.kp.data[d] && !force) return;
+  S.kp.load = true; S.kp.err = "";
+  try { S.kp.data[d] = await rpc("debloke_caisse_jour", { p_date: d }); } catch (e) { S.kp.err = e.message || String(e); }
+  S.kp.load = false;
+}
+function renderKesPre(rerender){
+  if (!S.kp.d) S.kp.d = today();
+  const d = S.kp.d, R = S.kp.data[d];
+  let h = '<div data-notr><div class="row" style="gap:8px;align-items:flex-end;margin:4px 0 10px"><div class="grow">' + fIn("kpD", L("Jou", "Jour"), "date", d, ' max="' + today() + '"') + '</div>'
+    + '<button class="btn ghost" type="button" id="kpRf" style="width:auto;margin:0;padding:10px 14px">↻</button></div>';
+  if (!R) {
+    if (!S.kp.load && !S.kp.err) kpLoad(d).then(rerender);
+    return h + '<div class="empty">' + (S.kp.err ? esc(S.kp.err) : !S.online ? L("Kès prè a bezwen entènèt.", "La caisse a besoin d'Internet.") : L("Ap chaje…", "Chargement…")) + '</div></div>';
+  }
+  const J = R.jour, open = J && J.statut === "Ouverte", F = R.fon || {}, ag = F.agents || [];
+  const pre = !J ? null : open ? +R.theorique : +J.compte, H = ag.reduce((a, x) => a + +x.H, 0);
+  const kk = (lbl, val, sub, cls) => '<div><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + (sub || "") + '</small></div>';
+  h += '<div class="rm" style="padding:0;box-shadow:none;background:none"><div class="rm-k">'
+    + kk(L("Kès prè", "Caisse prêt"), pre == null ? "—" : G(pre), !J ? L("kès la poko ouvri", "caisse pas encore ouverte") : open ? L("kach ki ta dwe la kounye a", "espèces qui devraient y être") : L("fèmti konte", "clôture comptée"), "ok")
+    + kk(L("Kòb deyò", "Argent dehors"), G(F.deyo), L("nan men kliyan yo", "chez les clientes"))
+    + kk(L("Kòb nan men ajan yo", "Chez les agents"), G(H), ag.map(a => esc(a.ag) + " " + G(a.H)).join(" · "))
+    + kk(L("Fon prè (kapital)", "Fonds de prêt (capital)"), G(F.capital), pre == null ? "" : L("Ou ka debloke ", "Disponible : ") + G(Math.max(0, pre))) + '</div></div>';
+  if (R.pas_ferme && (!J || R.pas_ferme < d)) h += '<div class="card" style="border-left:4px solid var(--err)"><b>⚠ ' + L("Kès ", "La caisse du ") + dmy(R.pas_ferme) + L(" la poko fèmen.", " n'est pas fermée.") + '</b><div class="sub">' + L("Fèmen l anvan w ouvri yon lòt jou.", "Fermez-la avant d'ouvrir un autre jour.") + '</div></div>';
+  if (!J) {
+    h += R.peut_ekri && !R.pas_ferme ? '<h3>🔓 ' + L("Ouvri kès prè a", "Ouvrir la caisse prêt") + '</h3><div class="sub">' + (R.prev ? L("Fèmti ", "Clôture du ") + dmy(R.prev.date) + L(" la te ", " : ") + htg(R.prev.compte) + "." : L("Premye fwa : kapital − kòb deyò − kòb nan men ajan yo = ", "Première fois : capital − argent dehors − chez les agents = ") + htg(R.suggestion) + ".") + ' ' + L("Konte kach la epi mete sa w jwenn toutbon.", "Comptez les espèces et indiquez le montant réel.") + '</div>'
+      + fIn("kpO", L("Kach nan kès prè a", "Espèces dans la caisse"), "number", Math.round(+R.suggestion || 0), ' inputmode="numeric" min="0" step="5"')
+      + fIn("kpON", L("Nòt (obligatwa si montan an diferan de fèmti a)", "Note (obligatoire si différent de la clôture)"), "text", "")
+      + '<button class="btn cta" id="kpOpen" type="button">' + L("Ouvri kès la", "Ouvrir la caisse") + '</button>'
+      : '<div class="empty">' + L("Kès la poko ouvri pou jou sa a.", "La caisse n'est pas ouverte pour ce jour.") + '</div>';
+  } else {
+    const rows = [].concat((R.auto || []).map(x => ({ ...x, auto: true })), (R.manuel || []));
+    h += '<h3>' + (open ? "🔓 " + L("Kès prè · louvri", "Caisse prêt · ouverte") : "🔒 " + L("Kès prè · fèmen", "Caisse prêt · fermée")) + '</h3><div class="rm-tw"><table>'
+      + '<tr><th>' + L("Mouvman", "Mouvement") + '</th><th class="n">' + L("Antre", "Entrée") + '</th><th class="n">' + L("Soti", "Sortie") + '</th><th></th></tr>'
+      + '<tr><td>' + L("Ouvèti", "Ouverture") + (J.ouvert_nom ? ' (' + esc(J.ouvert_nom) + ')' : '') + (J.ouverture_note ? '<div class="sub">' + esc(J.ouverture_note) + '</div>' : '') + '</td><td class="n">' + G(J.ouverture) + '</td><td></td><td></td></tr>'
+      + rows.map(x => { const an = x.annule; return '<tr style="' + (an ? "opacity:.5;text-decoration:line-through" : "") + '"><td>' + esc(x.libelle) + (x.auto ? ' <span class="tag n">' + L("oto", "auto") + '</span>' : (x.par ? '<div class="sub">' + esc(x.par) + (an && x.annule_motif ? ' · ' + L("anile : ", "annulé : ") + esc(x.annule_motif) : '') + '</div>' : '')) + '</td>'
+          + '<td class="n">' + (x.type === "Entrée" ? G(x.montant) : "") + '</td><td class="n">' + (x.type === "Sortie" ? G(x.montant) : "") + '</td>'
+          + '<td>' + (!x.auto && !an && open && R.peut_ekri ? '<button class="chip" type="button" data-kpann="' + x.id + '" style="margin:0">✖</button>' : '') + '</td></tr>'; }).join("")
+      + '<tr class="tot"><td>' + L("Total", "Total") + '</td><td class="n">' + G(R.entrees) + '</td><td class="n">' + G(R.sorties) + '</td><td></td></tr>'
+      + '<tr class="tot"><td>' + L("Kach ki ta dwe la (teyorik)", "Espèces théoriques") + '</td><td class="n" colspan="2">' + G(R.theorique) + '</td><td></td></tr></table></div>'
+      + '<div class="sub">' + L("« oto » : soti otomatikman nan anvlòp ajan yo, depans peye an espès, kapital ak operasyon sèvis an espès.", "« auto » : vient automatiquement des enveloppes des agents, des dépenses en espèces, du capital et des opérations de services en espèces.") + '</div>';
+    if (open && R.peut_ekri) {
+      h += '<div class="card" style="background:var(--tile);box-shadow:none;margin-top:10px"><b>＋ ' + L("Lòt mouvman", "Autre mouvement") + '</b>'
+        + fSel("kpT", L("Kisa", "Type"), [["Entrée", L("Antre nan kès la", "Entrée en caisse")], ["Sortie", L("Soti nan kès la", "Sortie de caisse")]])
+        + fIn("kpM", L("Montan", "Montant"), "number", "", ' inputmode="numeric" min="1" step="5"') + fIn("kpL", L("Kisa li ye (obligatwa)", "Libellé (obligatoire)"), "text", "")
+        + fSel("kpA", L("Ajan (fakiltatif)", "Agent (facultatif)"), [["", "—"]].concat(S.equipe.filter(p => p.role === "agent").map(p => [p.user_id, p.nom])))
+        + '<button class="btn" id="kpMv" type="button">' + L("Ajoute mouvman an", "Ajouter le mouvement") + '</button>'
+        + '<div class="sub">' + L("Pou bay oswa repran kòb nan men yon ajan, sèvi ak anvlòp li (Tablo › Anvlòp) : li antre isit la otomatikman.", "Pour donner ou reprendre de l'argent à un agent, utilisez son enveloppe : elle apparaît ici automatiquement.") + '</div></div>'
+        + '<h3>🔒 ' + L("Fèmen kès prè a", "Fermer la caisse prêt") + '</h3>'
+        + fIn("kpC", L("Kach ou konte nan kès la", "Espèces comptées"), "number", "", ' inputmode="numeric" min="0" step="5"')
+        + '<div class="kv"><div>' + L("Ekar (konte − teyorik)", "Écart (compté − théorique)") + '</div><div id="kpEc" data-theo="' + R.theorique + '">—</div></div>'
+        + fIn("kpCN", L("Nòt (obligatwa si gen ekar)", "Note (obligatoire s'il y a un écart)"), "text", "")
+        + '<button class="btn cta" id="kpClose" type="button">' + L("Fèmen kès la", "Fermer la caisse") + '</button>';
+    } else if (!open) {
+      const ec = +J.ecart;
+      h += '<div class="kv" style="margin-top:8px"><div>' + L("Kach konte", "Espèces comptées") + '</div><div><b>' + G(J.compte) + '</b></div><div>' + L("Ekar", "Écart") + '</div><div style="color:var(--' + (ec === 0 ? "ok" : "err") + ');font-weight:800">' + (ec === 0 ? L("0 G · ekilibre ✓", "0 G · équilibré ✓") : (ec > 0 ? "+" : "") + G(ec)) + '</div>'
+        + (J.note ? '<div>' + L("Nòt", "Note") + '</div><div>' + esc(J.note) + '</div>' : '') + '<div>' + L("Fèmen pa", "Fermée par") + '</div><div>' + esc(J.ferme_nom || "—") + (J.ferme_le ? ' · ' + String(J.ferme_le).slice(11, 16) : '') + '</div></div>'
+        + (R.peut_reouvrir ? '<button class="btn ghost" id="kpReo" type="button">↺ ' + L("Reouvri pou korije", "Rouvrir pour corriger") + '</button>' : '');
+    }
+  }
+  // Tchèk fon prè
+  if (pre != null) {
+    const tot = pre + H + +F.deyo, ek = tot - +F.capital, ex = +F.benefis + +F.depot;
+    h += '<h3>⚖ ' + L("Tchèk fon prè a", "Contrôle du fonds de prêt") + '</h3><div class="rm-tw"><table>'
+      + '<tr><td>' + L("Kès prè", "Caisse prêt") + '</td><td class="n">' + G(pre) + '</td></tr>'
+      + '<tr><td>' + L("Kòb nan men ajan yo (anvlòp − kapital deyò yo)", "Chez les agents (enveloppe − capital dehors)") + '</td><td class="n">' + G(H) + '</td></tr>'
+      + '<tr><td>' + L("Kòb deyò nan men kliyan yo", "Argent dehors chez les clientes") + '</td><td class="n">' + G(F.deyo) + '</td></tr>'
+      + '<tr class="tot"><td>' + L("Total", "Total") + '</td><td class="n">' + G(tot) + '</td></tr>'
+      + '<tr><td>' + L("Fon prè (kapital DEBLOKE)", "Fonds de prêt (capital DEBLOKE)") + '</td><td class="n">' + G(F.capital) + '</td></tr>'
+      + '<tr class="tot"><td>' + L("Diferans", "Différence") + '</td><td class="n">' + (ek >= 0 ? "+" : "") + G(ek) + '</td></tr>'
+      + '<tr><td class="sub">' + L("Sa ki ka eksplike l : benefis kimile (frè + penalite − depans) + depo / fon garanti kliyan yo", "Explication attendue : bénéfice cumulé (frais + pénalités − dépenses) + dépôts / fonds de garantie") + '</td><td class="n sub">' + G(ex) + '</td></tr></table></div>'
+      + '<div class="sub">' + L("Si diferans lan pi gwo pase sa ki ka eksplike l, gen kòb ki pa anrejistre (depans, remiz) oswa ki manke.", "Si la différence dépasse l'explication attendue, de l'argent n'est pas enregistré (dépenses, remises) ou manque.") + '</div>';
+  }
+  if ((R.derniers || []).length) h += '<h3>' + L("Dènye jou yo", "Derniers jours") + '</h3><div class="rm-tw"><table><tr><th>' + L("Jou", "Jour") + '</th><th>' + L("Eta", "État") + '</th><th class="n">' + L("Ouvèti", "Ouverture") + '</th><th class="n">' + L("Konte", "Compté") + '</th><th class="n">' + L("Ekar", "Écart") + '</th></tr>'
+    + R.derniers.map(x => '<tr data-kpd="' + x.d + '" style="cursor:pointer"><td>' + dmy(x.d) + '</td><td>' + (x.st === "Fermée" ? "🔒" : "🔓") + '</td><td class="n">' + G(x.ouv) + '</td><td class="n">' + (x.cpt == null ? "—" : G(x.cpt)) + '</td><td class="n" style="color:var(--' + (+x.ec ? "err" : "ok") + ')">' + (x.ec == null ? "—" : G(x.ec)) + '</td></tr>').join("") + '</table></div>';
+  return h + '</div>';
+}
+function wireKesPre(m, rerender){
+  const reload = async () => { await kpLoad(S.kp.d, true); rerender(); };
+  const run = async (fn, args, okMsg) => { try { await rpc(fn, args); toast(okMsg); await reload(); } catch (e) { toast(e.message || String(e), true); } };
+  const dI = m.querySelector("#kpD"); if (dI) dI.onchange = () => { if (dI.value && dI.value <= today()) { S.kp.d = dI.value; rerender(); } };
+  const rf = m.querySelector("#kpRf"); if (rf) rf.onclick = reload;
+  m.querySelectorAll("[data-kpd]").forEach(r => r.onclick = () => { S.kp.d = r.dataset.kpd; rerender(); });
+  const o = m.querySelector("#kpOpen"); if (o) o.onclick = () => { const v = $("#kpO").value; if (v === "") return toast(L("Mete kach ki nan kès la.", "Indiquez les espèces en caisse."), true);
+    run("debloke_caisse_ouvrir", { p_date: S.kp.d, p_montant: Math.round(Number(v)), p_note: $("#kpON").value.trim() || null }, L("Kès la ouvè ✔", "Caisse ouverte ✔")); };
+  const mv = m.querySelector("#kpMv"); if (mv) mv.onclick = () => { const mt = Math.round(Number($("#kpM").value || 0)), lb = $("#kpL").value.trim();
+    if (!(mt > 0)) return toast(L("Mete yon montan.", "Indiquez un montant."), true); if (lb.length < 3) return toast(L("Ekri kisa mouvman an ye.", "Indiquez le libellé."), true);
+    run("debloke_caisse_mouvement", { p_date: S.kp.d, p_type: $("#kpT").value, p_montant: mt, p_libelle: lb, p_agent: $("#kpA").value || null }, L("Mouvman an anrejistre ✔", "Mouvement enregistré ✔")); };
+  m.querySelectorAll("[data-kpann]").forEach(b => b.onclick = async () => { const mot = await ask({ icon: "warn", tone: "danger", title: L("Anile mouvman sa a ?", "Annuler ce mouvement ?"), msg: L("Bay rezon an.", "Indiquez le motif."), input: { type: "text", value: "" }, ok: L("Anile", "Annuler") });
+    if (mot === null || mot === undefined) return; if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true);
+    run("debloke_caisse_mouvement_anile", { p_id: b.dataset.kpann, p_motif: String(mot).trim() }, L("Mouvman an anile ✔", "Mouvement annulé ✔")); });
+  const c = m.querySelector("#kpC"), ec = m.querySelector("#kpEc");
+  if (c && ec) c.oninput = () => { if (c.value === "") { ec.textContent = "—"; ec.style.color = ""; return; } const dd = Number(c.value) - Number(ec.dataset.theo); ec.textContent = dd === 0 ? L("0 G · ekilibre ✓", "0 G · équilibré ✓") : (dd > 0 ? "+" : "") + G(dd); ec.style.color = "var(--" + (dd === 0 ? "ok" : "err") + ")"; ec.style.fontWeight = "800"; };
+  const cl = m.querySelector("#kpClose"); if (cl) cl.onclick = async () => { const v = c.value; if (v === "") return toast(L("Mete kach ou konte a.", "Indiquez les espèces comptées."), true);
+    const dd = Number(v) - Number(ec.dataset.theo), nt = $("#kpCN").value.trim();
+    if (dd !== 0 && nt.length < 3) return toast(L("Gen yon ekar ", "Il y a un écart de ") + G(dd) + L(". Ekri yon nòt pou eksplike l.", ". Écrivez une note pour l'expliquer."), true);
+    if (!await ask({ icon: "check", title: L("Fèmen kès ", "Fermer la caisse du ") + dmy(S.kp.d) + " ?", rows: [[L("Teyorik", "Théorique"), G(ec.dataset.theo)], [L("Konte", "Compté"), G(v)], [L("Ekar", "Écart"), (dd > 0 ? "+" : "") + G(dd)]], ok: L("Fèmen", "Fermer") })) return;
+    run("debloke_caisse_fermer", { p_date: S.kp.d, p_compte: Math.round(Number(v)), p_note: nt || null }, L("Kès la fèmen ✔", "Caisse fermée ✔")); };
+  const re = m.querySelector("#kpReo"); if (re) re.onclick = async () => { const mot = await ask({ icon: "warn", title: L("Reouvri kès ", "Rouvrir la caisse du ") + dmy(S.kp.d) + " ?", msg: L("Bay rezon an.", "Indiquez le motif."), input: { type: "text", value: "" }, ok: L("Reouvri", "Rouvrir") });
+    if (mot === null || mot === undefined) return; if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true);
+    run("debloke_caisse_reouvrir", { p_date: S.kp.d, p_motif: String(mot).trim() }, L("Kès la reouvri ✔", "Caisse rouverte ✔")); };
 }
 
 /* ---------- SCORE KREDI (beta) : menm règ ak v2.95 ; done sik yo soti nan debloke_score_done ---------- */
@@ -1756,11 +1862,15 @@ function finLoad(force){
 function renderFinans(m){
   if (!S.fin.mwa) S.fin.mwa = today().slice(0, 7);
   const R = S.fin.data[S.fin.mwa], mi = +S.fin.mwa.slice(5, 7) - 1, an = S.fin.mwa.slice(0, 4);
-  const segs = [["rez", L("Rezilta", "Résultat")], ["bil", L("Bilan", "Bilan")], ["rapo", L("Rapò ofisyèl", "Rapport officiel")], ["brh", "Rapport BRH"], ["ajan", L("Ajan", "Agents")], ["evo", L("Evolisyon", "Évolution")], ["dep", L("Depans", "Dépenses")], ["kap", L("Kapital ak anvlòp", "Capital et enveloppes")], ["gid", L("Gid", "Guide")]];
+  const segs = [["rez", L("Rezilta", "Résultat")], ["bil", L("Bilan", "Bilan")], ["rapo", L("Rapò ofisyèl", "Rapport officiel")], ["brh", "Rapport BRH"], ["ajan", L("Ajan", "Agents")], ["evo", L("Evolisyon", "Évolution")], ["dep", L("Depans", "Dépenses")], ["kap", L("Kapital ak anvlòp", "Capital et enveloppes")], ["kes", L("Kès prè", "Caisse prêt")], ["gid", L("Gid", "Guide")]];
   let h = '<div data-notr><div class="row" style="margin:4px 0 10px" data-noprint><h2 class="grow" style="margin:0">' + L("Finans", "Finances") + '</h2>'
     + (R ? '<button class="btn sec" type="button" data-finprint style="width:auto;margin:0;padding:9px 14px" data-noprint>🖨️ ' + L("Enprime", "Imprimer") + '</button>' : '') + '</div>'
     + '<div class="tk-st" data-noprint>' + segs.map(x => '<button type="button" class="chip' + (S.fin.seg === x[0] ? " sel" : "") + '" data-finseg="' + x[0] + '">' + x[1] + '</button>').join("") + '</div>'
     + '<div class="rm-p" data-noprint><button type="button" class="chip" data-finm="-1">‹</button><b style="min-width:130px;text-align:center">' + L(MWA_HT[mi], MWA_FR[mi]) + ' ' + an + '</b><button type="button" class="chip" data-finm="1">›</button></div>';
+  if (S.fin.seg === "kes") {
+    const rr = () => { if (S.page === "fin" && S.fin.seg === "kes") render(); };
+    m.innerHTML = h + renderKesPre(rr) + '</div>'; wireFinans(m); wireKesPre(m, rr); return;
+  }
   if (!R) {
     h += '<div class="empty">' + (S.fin.err ? esc(window.tr ? window.tr(S.fin.err) : S.fin.err) : !S.online ? L("Finans bezwen entènèt.", "Les finances nécessitent Internet.") : L("Ap kalkile…", "Calcul en cours…")) + '</div></div>';
     m.innerHTML = h; wireFinans(m); if (!S.fin.err) finLoad(); return;
@@ -3237,10 +3347,13 @@ function wireKesRows(m, d, rerender){
   });
   m.querySelectorAll("[data-ksel]").forEach(c => c.onchange = () => { const id = c.dataset.ksel; S.kSel = c.checked ? [...new Set(S.kSel.concat(id))] : S.kSel.filter(x => x !== id); rerender(); });
 }
+const kesTabs = () => '<div class="chips" style="margin:4px 0 8px" data-notr><button type="button" class="chip' + (S.kesTab !== "pre" ? " sel" : "") + '" data-kestab="val">' + L("Validasyon", "Validation") + '</button><button type="button" class="chip' + (S.kesTab === "pre" ? " sel" : "") + '" data-kestab="pre">' + L("Kès prè", "Caisse prêt") + '</button></div>';
 function renderKes(m){
+  setTimeout(() => m.querySelectorAll("[data-kestab]").forEach(b => b.onclick = () => { S.kesTab = b.dataset.kestab; render(); }), 0);
+  if (S.kesTab === "pre") { const rr = () => { if (S.page === "kes" && S.kesTab === "pre") render(); }; m.innerHTML = kesTabs() + renderKesPre(rr); wireKesPre(m, rr); return; }
   if (!S.kDate) S.kDate = today();
   const d = S.kDate, K = S.kes[d];
-  let html = '<div class="row" style="margin:4px 0 6px"><h2 class="grow" style="margin:0">Validasyon</h2><button class="pill busy" id="kRef" type="button">Rafrechi</button></div>'
+  let html = kesTabs() + '<div class="row" style="margin:4px 0 6px"><h2 class="grow" style="margin:0">Validasyon</h2><button class="pill busy" id="kRef" type="button">Rafrechi</button></div>'
     + rapoDateKes(d) + (S.equipe.length ? agentPicker("data-kag", S.kAg, { agentsOnly: true }) : '');
   if (!K) {
     m.innerHTML = html + '<div class="empty">' + (S.online ? "Ap chaje…" : "Fòk ou gen entènèt pou validasyon an.") + '</div>';
