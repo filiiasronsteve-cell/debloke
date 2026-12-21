@@ -19,6 +19,7 @@
       var M = { Janvye: "Janvier", Fevriye: "Février", Mas: "Mars", Avril: "Avril", Me: "Mai", Jen: "Juin", "Jiyè": "Juillet", Out: "Août", Septanm: "Septembre", "Oktòb": "Octobre", Novanm: "Novembre", Desanm: "Décembre" };
       return M[mo] + " " + y + " · jours ouvrés " + a + "/" + b; }],
     [/(\d+) nouvo kliyan nan mwa a/g, "$1 nouveaux clients ce mois-ci"],
+    [/^Pou (.+) \(0 = pa gen objektif\)\.$/, "Pour $1 (0 = pas d'objectif)."],
     [/Pou jodi a ou ta dwe gen (\d+) · pwojeksyon fen mwa : (\d+) · rete (\d+) kliyan pou (\d+) jou travay/g, "Objectif à ce jour : $1 · projection fin de mois : $2 · il reste $3 clients en $4 jours ouvrés"],
     [/(\d+) cycle gen frè an reta/g, function (m, n) { return n + (n > 1 ? " cycles ont des frais en retard" : " cycle a des frais en retard"); }],
     [/(\d+) cycle pase dat echeyans san kapital la pa tounen/g, function (m, n) { return n + (n > 1 ? " cycles ont dépassé l'échéance sans remboursement du capital" : " cycle a dépassé l'échéance sans remboursement du capital"); }],
@@ -56,6 +57,15 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    // Objektif pa ajan
+    ["Pa gen objektif nouvo kliyan pou ajan sa a", "Pas d'objectif de nouveaux clients pour cet agent"],
+    ["✎ Chanje objektif ajan sa a", "✎ Modifier l'objectif de cet agent"],
+    ["Fòk ou gen entènèt pou chanje objektif la.", "Il faut Internet pour modifier l'objectif."],
+    ["Objektif nouvo kliyan pa mwa", "Objectif de nouveaux clients par mois"],
+    ["Objektif la dwe ant 0 ak 500.", "L'objectif doit être entre 0 et 500."],
+    ["Objektif la anrejistre ✔", "Objectif enregistré ✔"],
+    ["Se manager, responsable oswa admin sèlman ki ka chanje objektif yon ajan.", "Seul un manager, un responsable ou un admin peut modifier l'objectif d'un agent."],
+    ["Anrejistre", "Enregistrer"],
     // Tablo pèfòmans
     ["Tablo pèfòmans", "Tableau de bord"],
     ["Tablo", "Tableau"],

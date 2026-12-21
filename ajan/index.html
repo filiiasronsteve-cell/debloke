@@ -468,7 +468,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.4 · 21/12/2026";
+const APP_VERSION = "3.5 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -780,7 +780,7 @@ async function sync(manual){
 
 async function pull(){
   const [moi, clients, comptes, cycles, baremes] = await Promise.all([
-    sel("debloke_personnel", "select=user_id,nom,role,telephone&user_id=eq." + S.session.user_id),
+    sel("debloke_personnel", "select=user_id,nom,role,telephone,objectif_clients&user_id=eq." + S.session.user_id),
     sel("debloke_v_clients", "select=*&order=nom.asc"),
     sel("debloke_comptes", "select=id,numero,client_id,statut,limite_autorisee,date_ouverture&order=date_ouverture.desc"),
     sel("debloke_v_cycles", "select=*&statut=not.in.(Annulé)&order=date_debut.desc&limit=500"),
@@ -809,7 +809,7 @@ async function pull(){
   } catch (e) { console.warn("validations", e); }
   if (isMgr() || isKes()) {
     const [eq, rp] = await Promise.all([
-      sel("debloke_personnel", "select=user_id,nom,role,telephone,actif&order=nom.asc"),
+      sel("debloke_personnel", "select=user_id,nom,role,telephone,actif,objectif_clients&order=nom.asc"),
       sel("debloke_remplacements", "select=*&annule=eq.false&au=gte." + addDays(today(), -1) + "&order=du.asc")
     ]);
     S.equipe = eq; S.remplacements = rp; save("equipe"); save("remplacements");
@@ -921,7 +921,9 @@ function cycleCard(y){
 }
 
 /* ---------- Tablo pèfòmans : objektif mwa a + anvlòp (kòb ajan an genyen nan men l) ---------- */
-const TB_OBJ = { kliyan: 15 };                       // nouvo kliyan pa mwa
+const TB_OBJ_DEF = 15;                               // nouvo kliyan pa mwa si ajan an pa gen objektif pa l
+const objAjan = ag => { const p = (S.moi && S.moi.user_id === ag ? S.moi : null) || S.equipe.find(x => x.user_id === ag);
+  const v = p && p.objectif_clients != null ? Number(p.objectif_clients) : TB_OBJ_DEF; return isFinite(v) ? v : TB_OBJ_DEF; };
 const jouTravay = (a, b) => { let n = 0; for (let d = a; d <= b; d = addDays(d, 1)) if (new Date(d + "T12:00:00").getDay() !== 0) n++; return n; };   // lendi–samdi
 function tabloCalc(ag){
   const jodi = today(), mwa1 = jodi.slice(0, 8) + "01", mwaFen = addDays(addDays(mwa1, 32).slice(0, 8) + "01", -1);
@@ -937,7 +939,8 @@ function tabloCalc(ag){
   const kapRet = open.filter(y => y.date_limite && y.date_limite < jodi && deyo(y) > 0).map(y => Object.assign({}, y, { kap_deyo: deyo(y) }));
   const nouvo = S.clients.filter(c => mine(c) && c.date_inscription >= mwa1 && c.date_inscription <= jodi);
   const jPase = jouTravay(mwa1, jodi), jTot = jouTravay(mwa1, mwaFen) || 1, jRete = Math.max(0, jTot - jPase);
-  const objJodi = Math.max(1, Math.round(TB_OBJ.kliyan * jPase / jTot));
+  const objK = objAjan(ag);
+  const objJodi = objK ? Math.max(1, Math.round(objK * jPase / jTot)) : 0;
   const proj = jPase ? Math.round(nouvo.length / jPase * jTot) : 0;
   const ann = annuleSet(S.tx);
   const txM = S.tx.filter(t => !ann.has(t.id) && t.type !== "Annulation" && t.date_operation >= mwa1 && t.date_operation <= jodi && (!ag || t.agent_id === ag));
@@ -946,9 +949,9 @@ function tabloCalc(ag){
   const o = [
     { k: "fre", t: "Zewo frè an reta", val: sum(freRet, "fre_avan"), n: freRet.length, ok: freRet.length === 0 },
     { k: "kap", t: "Zewo kapital an reta", val: sum(kapRet, "kap_deyo"), n: kapRet.length, ok: kapRet.length === 0 },
-    { k: "kli", t: TB_OBJ.kliyan + " nouvo kliyan nan mwa a", val: nouvo.length, ok: nouvo.length >= TB_OBJ.kliyan,
-      eta: nouvo.length >= TB_OBJ.kliyan || nouvo.length >= objJodi ? "vet" : nouvo.length >= objJodi * 0.8 ? "jon" : "wouj",
-      objJodi, proj, bezwen: Math.max(0, TB_OBJ.kliyan - nouvo.length), jRete }
+    { k: "kli", t: objK + " nouvo kliyan nan mwa a", val: nouvo.length, ok: nouvo.length >= objK, objK,
+      eta: nouvo.length >= objK || nouvo.length >= objJodi ? "vet" : nouvo.length >= objJodi * 0.8 ? "jon" : "wouj",
+      objJodi, proj, bezwen: Math.max(0, objK - nouvo.length), jRete }
   ];
   o.forEach(x => { if (!x.eta) x.eta = x.ok ? "vet" : "wouj"; });
   return { o, freRet, kapRet, open, jPase, jTot, mwa1, kolekte: sm("Paiement frais") + sm("Pénalité") + sm("Restitution du fonds"), deb: sm("Déblocage du fonds"),
@@ -964,13 +967,14 @@ function renderTablo(m){
   const mwaNon = ["Janvye","Fevriye","Mas","Avril","Me","Jen","Jiyè","Out","Septanm","Oktòb","Novanm","Desanm"][+T.mwa1.slice(5, 7) - 1];
   const kat = x => {
     let v, sub, bar = 100;
-    if (x.k === "kli") { v = x.val + '<small>/ ' + TB_OBJ.kliyan + '</small>'; bar = Math.min(100, Math.round(100 * x.val / TB_OBJ.kliyan));
-      sub = x.ok ? "Objektif la atenn ✔" : "Pou jodi a ou ta dwe gen " + x.objJodi + " · pwojeksyon fen mwa : " + x.proj + " · rete " + x.bezwen + " kliyan pou " + x.jRete + " jou travay"; }
+    if (x.k === "kli") { v = x.val + '<small>/ ' + x.objK + '</small>'; bar = x.objK ? Math.min(100, Math.round(100 * x.val / x.objK)) : 100;
+      sub = !x.objK ? "Pa gen objektif nouvo kliyan pou ajan sa a" : x.ok ? "Objektif la atenn ✔" : "Pou jodi a ou ta dwe gen " + x.objJodi + " · pwojeksyon fen mwa : " + x.proj + " · rete " + x.bezwen + " kliyan pou " + x.jRete + " jou travay"; }
     else { v = x.ok ? "0<small>HTG</small>" : nb(x.val) + '<small>HTG</small>';
       sub = x.ok ? "Objektif la respekte ✔" : x.n + (x.k === "fre" ? " cycle gen frè an reta" : " cycle pase dat echeyans san kapital la pa tounen"); }
     return '<div class="obj ' + x.eta + '" data-tb="' + x.k + '"><div class="oh"><span class="ot">' + x.t + '</span>'
       + '<span class="tag ' + (x.eta === "vet" ? "ok" : x.eta === "jon" ? "warn" : "err") + '">' + (x.eta === "vet" ? "Atenn" : x.eta === "jon" ? "Prèske" : "Pa atenn") + '</span></div>'
-      + '<div class="ov">' + v + '</div><div class="os">' + sub + '</div>' + (x.k === "kli" ? '<div class="pb"><i style="width:' + bar + '%"></i></div>' : '') + '</div>';
+      + '<div class="ov">' + v + '</div><div class="os">' + sub + '</div>' + (x.k === "kli" ? '<div class="pb"><i style="width:' + bar + '%"></i></div>'
+        + (mgr && ag ? '<button class="btn sec" type="button" data-tbobj style="margin:12px 0 0;padding:10px">✎ Chanje objektif ajan sa a</button>' : '') : '') + '</div>';
   };
   const lis = l => l.length ? '<div class="card">' + l.map(y => { const c = clientOfCycle(y); return '<div class="row" data-cycle="' + y.id + '" style="padding:6px 0"><div class="grow"><div class="name" style="font-size:14px">' + esc(c ? c.prenom + " " + c.nom : "") + '</div><div class="sub">' + esc(y.numero || "") + ' · fen ' + dmy(y.date_limite) + '</div></div><b class="money">' + htg(T.det === "fre" ? y.fre_avan : y.kap_deyo) + '</b></div>'; }).join("") + '</div>' : '';
   T.det = S.tbDet;
@@ -992,6 +996,18 @@ function renderTablo(m){
     + '</div>' + (r.kes < 0 ? '<div class="nt"><b>Atansyon :</b> deblokaj yo depase kòb ou te genyen. Verifye fon finans lan.</div>' : '');
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.tbDet = ""; render(); });
   m.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const k = b.dataset.tb; if (k === "kli") return; S.tbDet = S.tbDet === k ? "" : k; render(); });
+  const bo = m.querySelector("[data-tbobj]");
+  if (bo) bo.onclick = async e => {
+    e.stopPropagation();
+    if (!S.online) return toast("Fòk ou gen entènèt pou chanje objektif la.", true);
+    const p = S.equipe.find(x => x.user_id === ag);
+    const v = await ask({ icon: "q", title: "Objektif nouvo kliyan pa mwa", msg: "Pou " + (p ? p.nom : "ajan sa a") + " (0 = pa gen objektif).", input: { type: "number", value: objAjan(ag) }, ok: "Anrejistre" });
+    if (v === null || v === undefined) return;
+    const n = parseInt(String(v).trim(), 10);
+    if (!(n >= 0 && n <= 500)) return toast("Objektif la dwe ant 0 ak 500.", true);
+    try { await rpc("debloke_objectif_set", { p_user: ag, p_objectif: n }); if (p) p.objectif_clients = n; save("equipe"); toast("Objektif la anrejistre ✔"); render(); }
+    catch (err) { toast(err.message || String(err), true); }
+  };
 }
 
 function renderJodi(m){
