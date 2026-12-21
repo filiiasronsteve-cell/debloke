@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.13"></script>
+<script src="i18n.js?v=5.14"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -547,7 +547,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.13 · 21/12/2026";
+const APP_VERSION = "5.14 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1025,7 +1025,7 @@ function render(){
   if (S.page !== "kat" && S.map) { S.map.remove(); S.map = null; }
   m.dataset.page = S.page;
   ({ jodi: renderJodi, fon: renderFon, fin: renderFinans, eval: renderEval, tablo: renderTablo, rapomm: renderRapoMM, anvlopj: renderAnvlopJ, kliyan: renderKliyan, nouvo: renderNouvo, tranzaksyon: renderTranzaksyon, kat: renderKat, senk: renderSenk, ekip: renderEkip, rapo: renderRapo, kes: renderKes }[S.page] || renderJodi)(m);
-  hydrate(m); updateDistances();
+  hydrate(m); updateDistances(); try { debieShow(); } catch (e) {}
 }
 function renderNet(){
   const b = $("#hNet");
@@ -1390,6 +1390,125 @@ function wireKesFon(m){
     if (!await ask({ icon: "warn", tone: "danger", title: L("Anile fon sa a ?", "Annuler ce fonds ?"), big: htg(a.montant), rows: [[L("Ajan", "Agent"), nomAgent(a.agent_id)], [L("Dat", "Date"), dmy(a.date_jour)]], ok: L("Anile", "Annuler") })) return;
     try { await rpc("debloke_avance_annuler", { p_id: a.id }); await done(L("Fon an anile", "Fonds annulé")); } catch (e) { toast(e.message || String(e), true); }
   });
+}
+
+/* ---------- DEBIE : asistan AI (lekti sèlman) pou manager · responsable · admin ---------- */
+const DEBIE = { open: false, big: false, busy: false, hist: [], left: null };
+const debieCan = () => !!S.moi && ["manager", "responsable", "admin"].includes(S.moi.role);
+function debieContext(){
+  const t = today(), L2 = [], ann = annuleSet(S.tx), mwa1 = mwa1Y();
+  L2.push("Dat jodi a: " + t + " · itilizatè: " + (S.moi.nom || "") + " (" + S.moi.role + ") · lang app la: " + (window.LANG === "fr" ? "franse" : "kreyòl"));
+  const ags = S.equipe.filter(p => p.role === "agent" && p.actif !== false);
+  let kpT = 0, dyT = 0;
+  L2.push("\n## Tablo ajan yo (an dirèk)");
+  ags.forEach(p => {
+    const ag = p.user_id, mine = y => { const c = clientOfCycle(y); return c && c.agent_id === ag; };
+    const open = S.cycles.filter(isOpen).filter(mine), deyo = open.reduce((a, y) => a + kapDeyoY(y), 0), kret = open.filter(kapRetaY), kp = kret.reduce((a, y) => a + kapDeyoY(y), 0);
+    const fret = open.filter(y => freAvanY(y) > 0), fr = fret.reduce((a, y) => a + freAvanY(y), 0);
+    const nw = S.clients.filter(c => c.agent_id === ag && nouvoMwa(c) && deblokeKliyan(c)).length, obj = objAjan(ag), A = anvlopCalc(ag);
+    const txM = S.tx.filter(x => !ann.has(x.id) && x.agent_id === ag && x.date_operation >= mwa1 && x.date_operation <= t);
+    const sm = ty => txM.filter(x => x.type === ty).reduce((a, x) => a + +x.montant, 0);
+    const R = evTo(ag);
+    kpT += kp; dyT += deyo;
+    L2.push("- " + p.nom + ": " + open.length + " sik ouvè · kapital deyò " + htg(deyo) + " · kapital an reta " + htg(kp) + " (" + kret.length + " sik) · frè an reta " + htg(fr) + " (" + fret.length + " sik)"
+      + " · nouvo kliyan mwa a " + nw + "/" + obj + " · anvlòp " + (A.E ? htg(A.E) + " (nan men l " + htg(A.H) + ")" : "pa gen") + " · frè mwa a " + htg(sm("Paiement frais")) + " · penalite mwa a " + htg(sm("Pénalité"))
+      + " · renouvèlman 30 j " + (R.pct === null ? "—" : Math.round(R.pct * 100) + " % (" + R.ok + "/" + R.n + ")"));
+  });
+  L2.push("PAR ekip: " + (dyT ? Math.round(kpT / dyT * 1000) / 10 : 0) + " % (" + htg(kpT) + " an reta sou " + htg(dyT) + " deyò)");
+  // 6 dènye jou travay
+  const days = []; for (let d = addDays(t, -1); days.length < 6; d = addDays(d, -1)) if (new Date(d + "T12:00:00").getDay() !== 0) days.unshift(d);
+  L2.push("\n## Frè ak penalite ankese 6 dènye jou travay (G)");
+  days.forEach(d => L2.push("- " + d + ": " + ags.map(p => { const x = S.tx.filter(z => !ann.has(z.id) && z.agent_id === p.user_id && z.date_operation === d); const s = ty => x.filter(z => z.type === ty).reduce((a, z) => a + +z.montant, 0); return p.nom + " frè " + Math.round(s("Paiement frais")) + " pen " + Math.round(s("Pénalité")); }).join(" · ")));
+  // Lis reta
+  const nm = y => { const c = clientOfCycle(y); return c ? c.prenom + " " + c.nom + (c.telephone ? " (" + c.telephone + ")" : "") : "?"; }, agN = y => { const c = clientOfCycle(y); return c ? nomAgent(c.agent_id) : "?"; };
+  const kr = S.cycles.filter(isOpen).filter(kapRetaY).sort((a, b) => (+b.jours_apres_echeance || 0) - (+a.jours_apres_echeance || 0));
+  L2.push("\n## Kapital an reta (" + kr.length + ")"); kr.slice(0, 60).forEach(y => L2.push("- " + nm(y) + " · " + (y.numero || "") + " · " + agN(y) + " · " + htg(kapDeyoY(y)) + " · " + (+y.jours_apres_echeance || 0) + " jou reta"));
+  const fr = S.cycles.filter(isOpen).filter(y => freAvanY(y) > 0).sort((a, b) => freAvanY(b) - freAvanY(a));
+  L2.push("\n## Frè an reta (" + fr.length + ")"); fr.slice(0, 60).forEach(y => L2.push("- " + nm(y) + " · " + (y.numero || "") + " · " + agN(y) + " · " + htg(freAvanY(y))));
+  // Swivi
+  try { const sw = swWork(""); L2.push("\n## Swivi teren"); L2.push("Pwoblèm: " + sw.filter(x => !x.jodiOnly).length + " · pwomès kase: " + sw.filter(x => x.promKase).length + " · pwomès jodi a: " + sw.filter(x => x.promJodi).length + " · poko kontakte: " + sw.filter(x => x.jame && !x.jodiOnly).length);
+    sw.filter(x => x.promKase || x.promJodi).slice(0, 20).forEach(x => L2.push("- " + x.nom + " · " + (x.y.numero || "") + " · pwomès " + x.prom + (x.promKase ? " (kase)" : " (jodi a)") + " · " + htg(x.manke + x.kres))); } catch (e) {}
+  // Score
+  try { if (S.sk.d) { const cnt = { "80": 0, "70": 0, "60": 0, lo: 0, new: 0 }; S.clients.filter(c => !c._local).forEach(c => cnt[skScore(c).band]++); L2.push("\n## Score kredi: 80+ " + cnt["80"] + " · 70-79 " + cnt["70"] + " · 60-69 " + cnt["60"] + " · anba 60 " + cnt.lo + " · nouvo " + cnt.new); } } catch (e) {}
+  // Kliyan ki fini pou renouvle
+  try { const rn = evRenouv("").filter(x => x.reco.c !== "r" && x.jou <= 30); L2.push("\n## Kliyan ki fin sik yo, bon pou renouvle (" + rn.length + ")"); rn.slice(0, 30).forEach(x => L2.push("- " + x.c.prenom + " " + x.c.nom + " · " + nomAgent(x.c.agent_id) + " · fini " + x.fin + " · nòt " + x.score)); } catch (e) {}
+  return L2.join("\n");
+}
+function debieMd(t){
+  const e = esc(String(t || "")).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  let h = "", inL = false;
+  e.split("\n").forEach(l => {
+    const m = l.match(/^\s*[-*•]\s+(.*)/), n = l.match(/^\s*(\d+)[.)]\s+(.*)/), hd = l.match(/^#{1,4}\s+(.*)/);
+    if (m || n) { if (!inL) { h += "<ul>"; inL = true; } h += "<li>" + (m ? m[1] : n[1] + ". " + n[2]) + "</li>"; return; }
+    if (inL) { h += "</ul>"; inL = false; }
+    h += hd ? '<div class="ai-hd">' + hd[1] + "</div>" : l.trim() ? "<div>" + l + "</div>" : '<div class="ai-sp"></div>';
+  });
+  return h + (inL ? "</ul>" : "");
+}
+function debieInit(){
+  if ($("#aiFab")) return;
+  const st = document.createElement("style");
+  st.textContent = '#aiFab{position:fixed;right:18px;bottom:18px;z-index:60;border:0;border-radius:99px;padding:12px 18px;background:var(--brand);color:#fff;font:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.22);cursor:pointer}'
+    + '@media(max-width:767px){#aiFab{bottom:calc(84px + env(safe-area-inset-bottom));right:12px;padding:10px 14px}}'
+    + '#aiBox{position:fixed;right:18px;bottom:76px;z-index:61;width:min(560px,calc(100vw - 24px));height:calc(100vh - 100px);background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden}'
+    + '#aiBox.on{display:flex}#aiBox.big{top:12px;bottom:12px;width:min(980px,calc(100vw - 24px));height:auto}'
+    + '@media(max-width:767px){#aiBox,#aiBox.big{left:0;right:0;top:0;bottom:0;width:100vw;height:100%;border-radius:0}}'
+    + '#aiBox .ai-h{background:var(--brand);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800;gap:8px}#aiBox .ai-h button{background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;padding:2px 6px}'
+    + '#aiMsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}'
+    + '.ai-m{max-width:92%;font-size:14px;line-height:1.45}.ai-m.user{align-self:flex-end;background:var(--brand);color:#fff;border-radius:14px 14px 4px 14px;padding:8px 11px;white-space:pre-wrap}'
+    + '.ai-m.assistant{align-self:flex-start;background:var(--bg);border-radius:14px 14px 14px 4px;padding:8px 11px}.ai-m ul{margin:4px 0;padding-left:20px}.ai-hd{font-weight:800;margin:6px 0 2px}.ai-sp{height:6px}.ai-m code{background:rgba(0,0,0,.06);padding:0 4px;border-radius:4px}'
+    + '.ai-cp{margin-top:6px;border:1px solid var(--line);background:transparent;border-radius:99px;padding:3px 10px;font:inherit;font-size:11.5px;cursor:pointer;color:var(--muted)}'
+    + '.ai-q{display:flex;flex-direction:column;gap:6px;margin-top:10px}.ai-q button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 11px;font:inherit;font-size:13px;cursor:pointer}'
+    + '#aiBox .ai-in{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}#aiIn{flex:1;resize:none;height:44px;max-height:160px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg);color:inherit}'
+    + '#aiGo{border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:800;padding:0 14px;cursor:pointer}#aiFoot{font-size:10.5px;color:var(--muted);padding:0 12px 8px}'
+    + '.ai-wave{display:inline-block;transform-origin:70% 70%;animation:aiwave 2.4s ease-in-out infinite}@keyframes aiwave{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-8deg)}30%{transform:rotate(14deg)}40%{transform:rotate(-4deg)}50%{transform:rotate(10deg)}}'
+    + '@media (prefers-reduced-motion:reduce){.ai-wave{animation:none}}@media print{#aiFab,#aiBox{display:none!important}}';
+  document.head.appendChild(st);
+  const f = document.createElement("button"); f.id = "aiFab"; f.type = "button"; f.setAttribute("data-notr", ""); f.innerHTML = '👩🏾‍💼 Debie <span class="ai-wave">👋</span>'; f.style.display = "none"; document.body.appendChild(f);
+  const b = document.createElement("div"); b.id = "aiBox"; b.setAttribute("data-notr", ""); b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Debie");
+  b.innerHTML = '<div class="ai-h"><span>👩🏾‍💼 Debie <span style="font-weight:600;opacity:.8;font-size:12px">· ' + L("asistan DEBLOKE", "assistante DEBLOKE") + '</span></span><span><button type="button" id="aiNew" title="' + L("Nouvo konvèsasyon", "Nouvelle conversation") + '">↺</button><button type="button" id="aiBig" title="' + L("Agrandi", "Agrandir") + '">⤢</button><button type="button" id="aiX" aria-label="' + L("Fèmen", "Fermer") + '">✕</button></span></div>'
+    + '<div id="aiMsgs"></div><div class="ai-in"><textarea id="aiIn" placeholder="' + L("Poze Debie yon kesyon…", "Posez une question à Debie…") + '"></textarea><button type="button" id="aiGo">' + L("Voye", "Envoyer") + '</button></div><div id="aiFoot"></div>';
+  document.body.appendChild(b);
+  f.onclick = () => { DEBIE.open = true; b.classList.add("on"); f.style.display = "none"; debieRender(); setTimeout(() => $("#aiIn").focus(), 50); };
+  $("#aiX").onclick = () => { DEBIE.open = false; b.classList.remove("on"); debieShow(); };
+  $("#aiBig").onclick = () => { DEBIE.big = !DEBIE.big; b.classList.toggle("big", DEBIE.big); };
+  $("#aiNew").onclick = () => { if (!DEBIE.busy) { DEBIE.hist = []; debieRender(); } };
+  $("#aiGo").onclick = () => debieSend($("#aiIn").value);
+  $("#aiIn").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); debieSend($("#aiIn").value); } });
+}
+function debieShow(){ debieInit(); const f = $("#aiFab"); if (f) f.style.display = debieCan() && !DEBIE.open && $("#vApp") && !$("#vApp").classList.contains("hidden") ? "" : "none"; if (!debieCan()) { DEBIE.open = false; const b = $("#aiBox"); if (b) b.classList.remove("on"); } }
+function debieRender(){
+  const box = $("#aiMsgs"); if (!box) return;
+  const Q = [L("Ki ajan ki gen plis kapital an reta, e kisa pou m fè ?", "Quel agent a le plus de capital en retard, et que faire ?"), L("Fè m yon rezime ekip la jodi a.", "Fais-moi un résumé de l'équipe aujourd'hui."), L("Ekri yon mesaj WhatsApp pou yon kliyan ki an reta.", "Écris un message WhatsApp pour une cliente en retard."), L("Ki kliyan ki bon pou renouvle semèn sa a ?", "Quelles clientes renouveler cette semaine ?")];
+  box.innerHTML = (DEBIE.hist.length ? '' : '<div class="ai-m assistant"><b>👋 ' + L("Bonjou ", "Bonjour ") + esc((S.moi && S.moi.nom) || "") + ' ! ' + L("Mwen se Debie.", "Je suis Debie.") + '</b><br>' + L("Mwen ka li chif ekip la nan app la (reta, swivi, renouvèlman, anvlòp) pou m ede w deside, ekri mesaj, oswa fè rezime. Mwen pa ka chanje anyen.", "Je lis les chiffres de l'équipe dans l'application (retards, suivi, renouvellement, enveloppes) pour vous aider à décider, rédiger des messages ou faire des résumés. Je ne peux rien modifier.") + '<div class="ai-q">' + Q.map(q => '<button type="button" data-aiq="' + esc(q) + '">' + esc(q) + '</button>').join("") + '</div></div>')
+    + DEBIE.hist.map((m, i) => '<div class="ai-m ' + m.role + '">' + (m.role === "user" ? esc(m.content) : '<div class="ai-t">' + debieMd(m.content) + '</div>' + (m.content && !DEBIE.busy ? '<button type="button" class="ai-cp" data-aicp="' + i + '">' + L("Kopye", "Copier") + '</button>' : '')) + '</div>').join("")
+    + (DEBIE.busy ? '<div class="ai-m assistant">' + L("Debie ap reflechi…", "Debie réfléchit…") + '</div>' : '');
+  box.querySelectorAll("[data-aiq]").forEach(x => x.onclick = () => debieSend(x.dataset.aiq));
+  box.querySelectorAll("[data-aicp]").forEach(x => x.onclick = async () => { try { await navigator.clipboard.writeText(DEBIE.hist[+x.dataset.aicp].content); toast(L("Kopye ✔", "Copié ✔")); } catch (e) {} });
+  box.scrollTop = 1e6;
+  $("#aiFoot").textContent = "Debie · Claude (Anthropic) · " + L("lekti sèlman", "lecture seule") + (DEBIE.left != null ? " · " + DEBIE.left + L(" kesyon ki rete jodi a", " questions restantes aujourd'hui") : "");
+}
+async function debieSend(q){
+  q = String(q || "").trim(); if (!q || DEBIE.busy) return;
+  if (!S.online) return toast(L("Debie bezwen entènèt.", "Debie a besoin d'Internet."), true);
+  DEBIE.hist.push({ role: "user", content: q }); DEBIE.busy = true; $("#aiIn").value = ""; debieRender();
+  const m = { role: "assistant", content: "" };
+  try {
+    await ensureToken();
+    const r = await fetch(CFG.url + "/functions/v1/debloke-ai", { method: "POST", headers: { "content-type": "application/json", apikey: CFG.key, Authorization: "Bearer " + S.session.access_token },
+      body: JSON.stringify({ question: q, context: debieContext(), history: DEBIE.hist.slice(0, -1).slice(-6) }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ("Erè " + r.status)); }
+    const lf = r.headers.get("x-ai-left"); if (lf !== null && lf !== "") DEBIE.left = Number(lf);
+    DEBIE.hist.push(m); DEBIE.busy = false; debieRender();
+    const box = $("#aiMsgs"), els = box.querySelectorAll(".ai-m.assistant .ai-t"), el = els[els.length - 1];
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    while (true) { const x = await rd.read(); if (x.done) break; m.content += dec.decode(x.value, { stream: true }); if (el) { el.innerHTML = debieMd(m.content); box.scrollTop = 1e6; } }
+    if (!m.content) m.content = L("(pa gen repons)", "(pas de réponse)");
+  } catch (e) {
+    DEBIE.busy = false; if (!DEBIE.hist.includes(m)) DEBIE.hist.push(m);
+    m.content = "⚠ " + (e.message || L("Debie pa ka konekte. Verifye entènèt la.", "Debie ne peut pas se connecter. Vérifiez Internet."));
+  }
+  DEBIE.busy = false; debieRender();
 }
 
 /* ---------- KÈS PRÈ JOUNALYE (biwo) ---------- */
@@ -4092,7 +4211,7 @@ async function katPakou(bounds){
 
 /* ================= DEMARAJ ================= */
 function showLogin(relog){
-  $("#vApp").classList.add("hidden"); $("#vLogin").classList.remove("hidden"); wireLang($("#vLogin"));
+  $("#vApp").classList.add("hidden"); $("#vLogin").classList.remove("hidden"); wireLang($("#vLogin")); try { DEBIE.hist = []; debieShow(); } catch (e) {}
   if (relog && S.moi) $("#lTel").value = S.moi.telephone || "";
 }
 async function showApp(){
