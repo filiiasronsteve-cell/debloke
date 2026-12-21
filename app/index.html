@@ -540,7 +540,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "4.3 · 21/12/2026";
+const APP_VERSION = "4.4 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1201,7 +1201,7 @@ function renderTablo(m){
           + '<div class="pb"><i style="width:' + p + '%"></i></div>'
           + '<div class="card tb-list" style="box-shadow:none;background:var(--tile);margin:12px 0 0">'
           + ln("Sou mache (" + V.n + " cycle)", htg(V.M))
-          + ln("Tounen nan men w", '<span class="' + (V.H < 0 ? "neg" : "") + '">' + htg(V.H) + '</span>', "tot") + '</div>'
+          + (V.E ? ln("Tounen nan men w", '<span class="' + (V.H < 0 ? "neg" : "") + '">' + htg(V.H) + '</span>', "tot") : '') + '</div>'
           + '<div class="os" style="margin-top:8px">' + msg + '</div>'
           + (mgr && ag ? '<button class="btn sec" type="button" data-tbenv style="margin:12px 0 0;padding:10px">✎ Chanje anvlòp ajan sa a</button>' : '') + '</div>'; })();
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; S.tbDet = ""; render(); });
