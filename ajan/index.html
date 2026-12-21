@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.10"></script>
+<script src="i18n.js?v=5.11"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -546,7 +546,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.10 · 21/12/2026";
+const APP_VERSION = "5.11 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -3402,14 +3402,13 @@ function renderRapo(m){
 
   // 1. Fon finans bay ajan an
   html += '<div class="rk" style="--k:#1D4ED8"><div class="h">' + ric("av") + '<div class="grow"><div class="t">Fon finans bay pou debloke</div><div class="v">' + htg(r.avOk + r.avAt) + '</div>'
-    + (r.avAt ? '<div class="s" style="color:var(--warn);font-weight:700">' + htg(r.avAt) + ' poko konfime pa ajan an</div>' : r.av.length ? '<div class="s">Ajan an konfime l resevwa l</div>' : '<div class="s">Manager a poko antre anyen</div>') + '</div></div>'
+    + (r.avAt ? '<div class="s" style="color:var(--warn);font-weight:700">' + htg(r.avAt) + ' poko konfime pa ajan an</div>' : r.av.length ? '<div class="s">Ajan an konfime l resevwa l</div>' : '<div class="s">' + L("Pa gen fon pou jou sa a", "Aucun fonds ce jour") + '</div>') + '</div></div>'
     + r.av.map(a => '<div class="av-it"><div class="grow"><b>' + htg(a.montant) + '</b>' + (!ag ? ' · ' + esc(nomAgent(a.agent_id)) : '') + (a.note ? '<div class="sub">' + esc(a.note) + '</div>' : '') + (a.commentaire_agent ? '<div class="sub">Ajan : ' + esc(a.commentaire_agent) + '</div>' : '') + '</div>'
       + (a._local ? '<span class="tag n">Ap voye</span>' : AV_TAG[a.statut] || '')
       + (!mgr && a.statut === "En attente" && a.agent_id === S.moi.user_id ? '<div class="av-bt"><button class="btn" data-avok="' + a.id + '" type="button">Mwen resevwa l</button><button class="btn ghost" data-avno="' + a.id + '" type="button">Montan an pa bon</button></div>' : '')
-      + ((mgr || kes) && a.statut !== "Confirmé" ? '<div class="av-bt"><button class="btn sec" data-aved="' + a.id + '" type="button">Korije</button><button class="btn ghost" data-avx="' + a.id + '" type="button">Anile</button></div>' : '')
+      + (false ? '<div class="av-bt"><button class="btn sec" data-aved="' + a.id + '" type="button">Korije</button><button class="btn ghost" data-avx="' + a.id + '" type="button">Anile</button></div>' : '')
       + '</div>').join("")
-    + ((mgr || kes) && ag ? '<div class="sub" style="margin-top:10px;font-weight:700">Antre kòb finans bay ' + esc(nomAg) + ' :</div><div class="av-it" style="border-top:0;padding-top:4px"><input id="rAvM" type="number" inputmode="numeric" min="1" step="50" placeholder="Montan (HTG)" style="flex:1;min-width:0;font-family:var(--font-num);font-weight:700"><input id="rAvN" type="text" placeholder="Nòt (opsyonèl)" style="flex:1;min-width:0"><button class="btn" id="rAvOk" type="button" style="margin:0">Antre fon pou ' + esc(nomAg) + '</button></div>' : '')
-    + ((mgr || kes) && !ag ? '<button class="btn" id="rAvNew" type="button" style="margin-top:12px">＋ Antre kòb finans bay yon ajan</button>' : '')
+    + ((mgr || kes) ? '<button class="btn ghost" id="rAvGo" type="button" style="margin-top:10px" data-notr>' + L("Bay oswa korije fon → onglè Fon ajan", "Remettre ou corriger des fonds → onglet Fonds agents") + '</button>' : '')
     + '</div>';
 
   // 2-4. Frè, Remèt, Debloke
@@ -3461,6 +3460,7 @@ function renderRapo(m){
     go("avance", { p_id: id, p_agent: ag, p_date: d, p_montant: v, p_note: note }, "Fon " + htg(v) + " · " + nomAg,
       () => S.avances.push({ id, agent_id: ag, date_jour: d, montant: v, note, statut: "En attente", _local: true }));
   };
+  const gf = $("#rAvGo", m); if (gf) gf.onclick = () => { S.page = "fon"; S.fDate = d; S.fAg = ag || ""; render(); };
   const nw = $("#rAvNew", m);
   if (nw) nw.onclick = () => {
     const ags = S.equipe.filter(p => p.actif !== false && p.role === "agent");

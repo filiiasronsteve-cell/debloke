@@ -3,10 +3,10 @@
 // Kare kat OpenStreetMap yo : kopi sou telefòn nan an premye (zòn ajan an deja gade yo parèt san entènèt).
 // /app/ = pwodiksyon, /ajan/ = tès : kach separe pou yo pa efase youn lòt
 var PFX = self.location.pathname.indexOf("/app/") >= 0 ? "debloke-app-" : "debloke-ajan-";
-var CACHE = PFX + "v49";
+var CACHE = PFX + "v50";
 var FONTS = "debloke-font-v1";
 var TILES = "debloke-kat-v1";
-var FILES = ["./", "index.html", "i18n.js?v=5.10", "manifest.json", "../icon-192.png", "../icon-512.png",
+var FILES = ["./", "index.html", "i18n.js?v=5.11", "manifest.json", "../icon-192.png", "../icon-512.png",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/leaflet/images/layers.png", "vendor/leaflet/images/layers-2x.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
