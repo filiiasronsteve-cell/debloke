@@ -14,6 +14,16 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    // Tablo pèfòmans
+    [/(Janvye|Fevriye|Mas|Avril|Me|Jen|Jiyè|Out|Septanm|Oktòb|Novanm|Desanm) (\d{4}) · jou travay (\d+)\/(\d+)/g, function (m, mo, y, a, b) {
+      var M = { Janvye: "Janvier", Fevriye: "Février", Mas: "Mars", Avril: "Avril", Me: "Mai", Jen: "Juin", "Jiyè": "Juillet", Out: "Août", Septanm: "Septembre", "Oktòb": "Octobre", Novanm: "Novembre", Desanm: "Décembre" };
+      return M[mo] + " " + y + " · jours ouvrés " + a + "/" + b; }],
+    [/(\d+) nouvo kliyan nan mwa a/g, "$1 nouveaux clients ce mois-ci"],
+    [/Pou jodi a ou ta dwe gen (\d+) · pwojeksyon fen mwa : (\d+) · rete (\d+) kliyan pou (\d+) jou travay/g, "Objectif à ce jour : $1 · projection fin de mois : $2 · il reste $3 clients en $4 jours ouvrés"],
+    [/(\d+) cycle gen frè an reta/g, function (m, n) { return n + (n > 1 ? " cycles ont des frais en retard" : " cycle a des frais en retard"); }],
+    [/(\d+) cycle pase dat echeyans san kapital la pa tounen/g, function (m, n) { return n + (n > 1 ? " cycles ont dépassé l'échéance sans remboursement du capital" : " cycle a dépassé l'échéance sans remboursement du capital"); }],
+    [/(\d+) objektif atenn sou (\d+)/g, function (m, a, b) { return a + (a > 1 ? " objectifs atteints sur " : " objectif atteint sur ") + b; }],
+    [/(\d+) objektif sou (\d+)/g, "$1 objectifs sur $2"],
     // Mesaj erè ki soti nan baz done a (ak chif / nimewo)
     [/Cycle (\S+) fèmen : pa ka fè déblocage\./g, "Cycle $1 clôturé : déblocage impossible."],
     [/Dat fen an pa bon \(([^)]*)\)\./g, "Date de fin invalide ($1)."],
@@ -46,6 +56,33 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    // Tablo pèfòmans
+    ["Tablo pèfòmans", "Tableau de bord"],
+    ["Tablo", "Tableau"],
+    ["Zewo frè an reta", "Zéro frais en retard"],
+    ["Zewo kapital an reta", "Zéro capital en retard"],
+    ["Objektif la atenn ✔", "Objectif atteint ✔"],
+    ["Objektif la respekte ✔", "Objectif respecté ✔"],
+    ["Atenn", "Atteint"],
+    ["Prèske", "Presque"],
+    ["Pa atenn", "Non atteint"],
+    ["Cycle ak frè an reta", "Cycles avec frais en retard"],
+    ["Cycle ak kapital an reta", "Cycles avec capital en retard"],
+    ["Anvlòp jodi a", "Mon enveloppe aujourd'hui"],
+    ["Fon finans resevwa", "Fonds reçus de la finance"],
+    ["Frè kolekte (kach)", "Frais collectés (espèces)"],
+    ["Penalite (kach)", "Pénalités (espèces)"],
+    ["Kapital remèt (kach)", "Capital remboursé (espèces)"],
+    ["Deblokaj (kach)", "Déblocages (espèces)"],
+    ["Kòb ki dwe nan anvlòp la", "Montant qui doit être dans l'enveloppe"],
+    ["Deja valide pa kès", "Déjà validé par la caisse"],
+    ["Ap tann validasyon kès", "En attente de validation caisse"],
+    ["Lòt mwayen (MonCash…), pa nan anvlòp la", "Autres moyens (MonCash…), hors enveloppe"],
+    ["Fon finans poko konfime", "Fonds de la finance non confirmés"],
+    ["deblokaj yo depase kòb ou te genyen. Verifye fon finans lan.", "les déblocages dépassent l'argent que vous aviez. Vérifiez les fonds de la finance."],
+    ["Tout objektif yo atenn 🎉", "Tous les objectifs sont atteints 🎉"],
+    ["Kolekte nan mwa a :", "Collecté ce mois-ci :"],
+    ["Objektif mwa a", "Objectifs du mois"],
     // Mesaj erè ki soti nan baz done a / fonksyon kont yo
     ["Ajan an deja konfime fon sa a ; li pa ka chanje ankò.", "L'agent a déjà confirmé ce fonds ; il ne peut plus être modifié."],
     ["Ajan sa a pa jwenn.", "Agent introuvable."],
