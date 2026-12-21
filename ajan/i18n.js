@@ -1,11 +1,11 @@
-// DEBLOKE Ajan : de lang (Kreyòl / Français).
+// DEBLOKE Ajan : de lang (Kreyòl / Français). Lang pa defo a se Français.
 // App la ekri an kreyòl. Lè ajan an chwazi "Français", tout tèks ki parèt sou ekran an
 // (paj, mesaj, konfimasyon) tradui ak diksyonè sa a. Pou ajoute yon tradiksyon : mete
 // yon liy [kreyòl, franse] nan FR (fraz ki pi long yo pase anvan).
 (function () {
   "use strict";
-  var LANG = "ht";
-  try { LANG = localStorage.getItem("dbk_lang") || "ht"; } catch (e) {}
+  var LANG = "fr";
+  try { LANG = localStorage.getItem("dbk_lang") || "fr"; } catch (e) {}
   window.LANG = LANG;
   window.setLang = function (l) { try { localStorage.setItem("dbk_lang", l); } catch (e) {} location.reload(); };
   document.documentElement.lang = LANG === "fr" ? "fr" : "ht";
@@ -14,6 +14,21 @@
   var pl = function (n, one, many) { return Number(String(n).replace(/\s/g, "")) > 1 ? many : one; };
   // Fraz ak chif (pase anvan diksyonè a)
   var RX = [
+    // Mesaj erè ki soti nan baz done a (ak chif / nimewo)
+    [/Cycle (\S+) fèmen : pa ka fè déblocage\./g, "Cycle $1 clôturé : déblocage impossible."],
+    [/Dat fen an pa bon \(([^)]*)\)\./g, "Date de fin invalide ($1)."],
+    [/Dat kòmansman an pa bon \(([^)]*)\)\./g, "Date de début invalide ($1)."],
+    [/Déblocage (\S+) HTG depase montan cycle la \((\S+) HTG, deja debloke (\S+) HTG\)\./g, "Le déblocage de $1 HTG dépasse le montant du cycle ($2 HTG, déjà débloqué : $3 HTG)."],
+    [/Frè (\S+) HTG pa nan lis frè aktif yo\./g, "Les frais de $1 HTG ne font pas partie des frais actifs."],
+    [/GPS la pa presi ase \((\S+) m\)\. Tann siyal la pi bon epi eseye ankò\./g, "Le GPS n'est pas assez précis ($1 m). Attendez un meilleur signal et réessayez."],
+    [/Kliyan an poko remèt tout fon an \(rete (\S+) HTG\)\. Se manager ki ka fèmen l konsa\./g, "Le client n'a pas encore rendu tout le fonds (reste $1 HTG). Seul un manager peut le clôturer ainsi."],
+    [/Kont (\S+) gen yon cycle ki poko fèmen\. Fèmen l anvan w kreye yon lòt\./g, "Le compte $1 a un cycle non clôturé. Clôturez-le avant d'en créer un autre."],
+    [/Kont (\S+) pa aktif\./g, "Le compte $1 n'est pas actif."],
+    [/Montan (\S+) HTG depase limit kont lan \((\S+) HTG\)\./g, "Le montant de $1 HTG dépasse la limite du compte ($2 HTG)."],
+    [/Pozisyon GPS la pa sanble an Ayiti \(lat ([^,]+), lng ([^)]+)\)\./g, "La position GPS ne semble pas être en Haïti (lat $1, lng $2)."],
+    [/Kont lan pa fin kreye : /g, "Le compte n'a pas été entièrement créé : "],
+    [/Kont lan pa kreye : /g, "Le compte n'a pas été créé : "],
+    [/Wòl la dwe youn nan : /g, "Le rôle doit être l'un de : "],
     [/\bJou (\d+) sou (\d+)/g, "Jour $1 sur $2"],
     [/\bJou (\d+) ?\/ ?(\d+)/g, "Jour $1/$2"],
     [/\bJou konsome\b/g, "Jours consommés"],
@@ -31,6 +46,65 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    // Mesaj erè ki soti nan baz done a / fonksyon kont yo
+    ["Ajan an deja konfime fon sa a ; li pa ka chanje ankò.", "L'agent a déjà confirmé ce fonds ; il ne peut plus être modifié."],
+    ["Ajan sa a pa jwenn.", "Agent introuvable."],
+    ["Aparèy la pa idantifye.", "Appareil non identifié."],
+    ["Bay rezon an (montan an pa menm ak sa ki te dwe tounen).", "Indiquez le motif (le montant ne correspond pas à ce qui devait être rendu)."],
+    ["Bay rezon modifikasyon an.", "Indiquez le motif de la modification."],
+    ["Chanjman kòd sa a pa jwenn.", "Changement de code introuvable."],
+    ["Chwazi frè a nan lis la (100, 150, 250, 350, 500, 750, 1000, 1250 HTG).", "Choisissez les frais dans la liste (100, 150, 250, 350, 500, 750, 1000, 1250 HTG)."],
+    ["Cycle pa jwenn.", "Cycle introuvable."],
+    ["Dat la dwe nan 3 dènye jou yo.", "La date doit être dans les 3 derniers jours."],
+    ["Desizyon an pa bon.", "Décision invalide."],
+    ["Fon sa a pa jwenn.", "Fonds introuvable."],
+    ["Frè a ak montan an fikse lè cycle la kreye; fè yon Ajustement pito.", "Les frais et le montant sont fixés à la création du cycle ; faites plutôt un Ajustement."],
+    ["Gen yon kont deja ak telefòn sa a.", "Un compte existe déjà avec ce téléphone."],
+    ["Kliyan pa jwenn.", "Client introuvable."],
+    ["Kliyan sa a deja nan pòtfèy yon lòt ajan. Mande manager a pou l fè yon transfè.", "Ce client est déjà dans le portefeuille d'un autre agent. Demandez au manager de faire un transfert."],
+    ["Kliyan sa a gen yon kont aktif deja.", "Ce client a déjà un compte actif."],
+    ["Kòb sa a deja valide.", "Cet argent est déjà validé."],
+    ["Manager a anile fon sa a.", "Le manager a annulé ce fonds."],
+    ["Mete non moun nan.", "Indiquez le nom de la personne."],
+    ["Modpas la dwe gen omwen 8 karaktè.", "Le mot de passe doit avoir au moins 8 caractères."],
+    ["Montan resevwa a pa bon.", "Montant reçu invalide."],
+    ["Moun sa a pa jwenn.", "Personne introuvable."],
+    ["Nimewo telefòn nan pa bon (egz. 3700 1234 oswa 509 3700 1234).", "Numéro de téléphone invalide (ex. 3700 1234 ou 509 3700 1234)."],
+    ["Nimewo telefòn nan pa bon (8 chif).", "Numéro de téléphone invalide (8 chiffres)."],
+    ["Nouvo ajan an pa egziste oswa li pa aktif.", "Le nouvel agent n'existe pas ou n'est pas actif."],
+    ["Ou pa gen aksè ak cycle sa a.", "Vous n'avez pas accès à ce cycle."],
+    ["Ou pa gen aksè ak kliyan sa a.", "Vous n'avez pas accès à ce client."],
+    ["Ou pa gen aksè.", "Vous n'avez pas accès."],
+    ["Ou pa gen dwa ajoute kliyan.", "Vous n'avez pas le droit d'ajouter des clients."],
+    ["Ou pa gen dwa enskri kliyan.", "Vous n'avez pas le droit d'inscrire des clients."],
+    ["Ou pa ka dekonekte pwòp telefòn ou isit la.", "Vous ne pouvez pas déconnecter votre propre téléphone ici."],
+    ["Ou pa ka dezaktive pwòp kont ou.", "Vous ne pouvez pas désactiver votre propre compte."],
+    ["Ou pa ka ouvri kont pou kliyan sa a.", "Vous ne pouvez pas ouvrir de compte pour ce client."],
+    ["Pa gen aksè.", "Accès refusé."],
+    ["Pa gen kont Debloke ak telefòn sa a.", "Aucun compte Debloke avec ce téléphone."],
+    ["Pou chanje ajan yon kliyan, sèvi ak transfè kliyan.", "Pour changer l'agent d'un client, utilisez le transfert de client."],
+    ["Pozisyon biznis la deja anrejistre. Mande manager a pou l korije l.", "La position du commerce est déjà enregistrée. Demandez au manager de la corriger."],
+    ["Se admin oswa responsable Debloke sèlman ki ka jere kont.", "Seul un admin ou un responsable Debloke peut gérer les comptes."],
+    ["Se admin sèlman ki ka kreye yon admin, yon responsable oswa yon responsab kès.", "Seul un admin peut créer un admin, un responsable ou un responsable de caisse."],
+    ["Se ajan ki resevwa kòb la sèlman ki ka konfime.", "Seul l'agent qui a reçu l'argent peut confirmer."],
+    ["Se manager sèlman ki ka antre fon finans bay.", "Seul un manager peut saisir les fonds remis par la finance."],
+    ["Se manager sèlman ki ka dekonekte yon telefòn.", "Seul un manager peut déconnecter un téléphone."],
+    ["Se manager, responsable oswa admin sèlman ki ka transfere kliyan.", "Seul un manager, un responsable ou un admin peut transférer des clients."],
+    ["Se menm montan an.", "C'est le même montant."],
+    ["Se responsab kès sèlman ki ka modifye yon tranzaksyon.", "Seul le responsable de caisse peut modifier une transaction."],
+    ["Se responsab kès sèlman ki ka siprime yon tranzaksyon.", "Seul le responsable de caisse peut supprimer une transaction."],
+    ["Se responsab kès sèlman ki ka valide kòb ki tounen.", "Seul le responsable de caisse peut valider l'argent rendu."],
+    ["Se responsab kès sèlman ki ka valide.", "Seul le responsable de caisse peut valider."],
+    ["Se yon admin sèlman ki ka chanje kont yon admin.", "Seul un admin peut modifier le compte d'un admin."],
+    ["Tape omwen 3 lèt, yon telefòn 8 chif, oswa chèche toupre w (GPS).", "Tapez au moins 3 lettres, un téléphone à 8 chiffres, ou cherchez près de vous (GPS)."],
+    ["Tranzaksyon sa a deja anile.", "Cette transaction est déjà annulée."],
+    ["Tranzaksyon sa a pa ka modifye.", "Cette transaction ne peut pas être modifiée."],
+    ["Tranzaksyon sa a pa ka siprime.", "Cette transaction ne peut pas être supprimée."],
+    ["Yon cycle dwe gen 1 a 7 jou.", "Un cycle doit durer de 1 à 7 jours."],
+    ["Ou pa konekte.", "Vous n'êtes pas connecté."],
+    ["Cycle louvri", "Cycle ouvert"],
+    ["pa jou", "par jour"],
+    ["Fon finans bay :", "Fonds remis par la finance :"],
     // Navigasyon / antèt
     ["Jodi a", "Aujourd'hui"], ["jodi a", "aujourd'hui"], ["Kliyan", "Clients"], ["Tranzaksyon", "Transactions"], ["Tranz.", "Trans."],
     ["Rapò", "Rapport"], ["Ekip", "Équipe"], ["Kat", "Carte"], ["Senk", "Synchro"],

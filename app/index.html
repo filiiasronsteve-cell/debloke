@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ht">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -430,7 +430,7 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "3.1 · 20/12/2026";
+const APP_VERSION = "3.2 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -1957,7 +1957,7 @@ function ask(o){
 
 /* ---------- Lang (Kreyòl / Français) : wè i18n.js ---------- */
 function wireLang(root){
-  root.querySelectorAll("[data-lang]").forEach(b => { const on = (window.LANG || "ht") === b.dataset.lang; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+  root.querySelectorAll("[data-lang]").forEach(b => { const on = (window.LANG || "fr") === b.dataset.lang; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
     b.onclick = () => { if (!on) window.setLang(b.dataset.lang); }; });
 }
 
