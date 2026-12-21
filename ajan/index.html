@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.6"></script>
+<script src="i18n.js?v=5.7"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -544,7 +544,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.6 · 21/12/2026";
+const APP_VERSION = "5.7 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
@@ -599,11 +599,11 @@ const DB = {
 /* ================= ETA ================= */
 const S = {
   session: null, moi: null,          // moi = {user_id, nom, role, telephone}
-  clients: [], comptes: [], cycles: [], tx: [], baremes: [], equipe: [], remplacements: [], avances: [], codeChg: [], appareils: [], valid: [], remises: [], svK: [], svO: [], suivi: [], kes: {}, kDate: "", kAg: "", kF: "attente", kSel: [], rOpen: "", filtreAgent: "", rDate: "", rAg: "",
+  clients: [], comptes: [], cycles: [], tx: [], baremes: [], equipe: [], remplacements: [], avances: [], codeChg: [], appareils: [], valid: [], remises: [], svK: [], svO: [], suivi: [], ana: [], rc: [], kes: {}, kDate: "", kAg: "", kF: "attente", kSel: [], rOpen: "", filtreAgent: "", rDate: "", rAg: "",
   outbox: [], lastSync: null, online: navigator.onLine, syncing: false, page: "jodi", q: ""
 };
 async function loadState(){
-  for (const k of ["session","moi","clients","comptes","cycles","tx","baremes","lastSync","equipe","remplacements","avances","codeChg","appareils","valid","remises","svK","svO","suivi"]) {
+  for (const k of ["session","moi","clients","comptes","cycles","tx","baremes","lastSync","equipe","remplacements","avances","codeChg","appareils","valid","remises","svK","svO","suivi","ana","rc"]) {
     const v = await DB.get("kv", k); if (v !== undefined) S[k] = v;
   }
   S.outbox = await DB.all("outbox");
@@ -816,6 +816,12 @@ async function pushOne(it){
       try { return await ins("debloke_sv_operations", p); }
       catch (e) { if (e.code === "23505") return; throw e; }
     case "sv_statut": return rpc("debloke_sv_statut", p);
+    case "analyse":
+      try { return await ins("debloke_analyses", p); }
+      catch (e) { if (e.code === "23505") return; throw e; }
+    case "rc":
+      try { return await ins("debloke_rapports_cloture", p); }
+      catch (e) { if (e.code === "23505") return; throw e; }
     case "suivi":
       try { return await ins("debloke_suivis", p); }
       catch (e) { if (e.code === "23505") return; throw e; }
@@ -913,6 +919,12 @@ async function pull(){
     const pd = await DB.all("outbox"), ps = new Set(pd.filter(i => i.kind === "suivi" && i.status !== "done").map(i => i.payload.id));
     S.suivi = su.concat(S.suivi.filter(x => x._local && ps.has(x.id) && !su.some(z => z.id === x.id))); save("suivi");
   } catch (e) { console.warn("suivi", e); }
+  try {
+    const [an, rc] = await Promise.all([sel("debloke_analyses", "select=*&order=date_analyse.desc&limit=5000"), sel("debloke_rapports_cloture", "select=*&order=capture_le.desc&limit=5000")]);
+    const pd = await DB.all("outbox"), pa = new Set(pd.filter(i => i.kind === "analyse" && i.status !== "done").map(i => i.payload.id)), pr = new Set(pd.filter(i => i.kind === "rc" && i.status !== "done").map(i => i.payload.id));
+    S.ana = an.concat(S.ana.filter(x => x._local && pa.has(x.id) && !an.some(z => z.id === x.id)));
+    S.rc = rc.concat(S.rc.filter(x => x._local && pr.has(x.id) && !rc.some(z => z.id === x.id))); save("ana"); save("rc");
+  } catch (e) { console.warn("konfomite", e); }
   // Kenbe done lokal ki poko pase
   const pend = await DB.all("outbox");
   const pendClients = new Set(pend.filter(i => i.kind === "inscrire").map(i => i.payload.p_id));
@@ -1138,6 +1150,174 @@ function wireRapoMM(m){
   m.querySelectorAll("[data-tbag]").forEach(b => b.onclick = () => { S.tbAg = b.dataset.tbag; rl(); });
   const bk = m.querySelector("[data-rmback]"); if (bk) bk.onclick = () => { S.page = "tablo"; render(); };
   const pr = m.querySelector("[data-rmprint]"); if (pr) pr.onclick = () => window.print();
+}
+
+/* ---------- KONFÒMITE (senplifye) : fich analiz → validasyon → deblokaj · rapò kloti → apwobasyon → deblokaj ---------- */
+const KF_DEBI = "2026-12-21";                       // odit la konte sik ki kòmanse depi jou modil la lanse
+const KF_DOCS = ["Carte d'identité", "Passeport", "Licence", "Autre document", "Document d'une tierce personne"];
+const KF_RISK = ["Insécurité", "Santé du client", "Dépendance à une seule activité", "Chocs externes (incendie, turbulence politique, marché)"];
+const KF_DEC = ["Crédit recommandé", "Crédit avec conditions", "Refus"];
+const kfDecL = d => ({ "Crédit recommandé": L("Kredi rekòmande", "Crédit recommandé"), "Crédit avec conditions": L("Kredi ak kondisyon", "Crédit avec conditions"), "Refus": L("Refi", "Refus") }[d] || d || "—");
+const kfStL = s => ({ "Soumise": L("Ap tann validasyon", "En attente"), "Validée": L("Valide", "Validée"), "Refusée": L("Refize", "Refusée"), "Brouillon": L("Bouyon", "Brouillon"), "Rédigé": L("Ap tann apwobasyon", "En attente"), "Approuvé": L("Apwouve", "Approuvé"), "Rejeté": L("Rejte", "Rejeté") }[s] || s);
+const kfTagC = s => ({ "Validée": "ok", "Approuvé": "ok", "Soumise": "warn", "Rédigé": "warn", "Refusée": "err", "Rejeté": "err" }[s] || "n");
+const kfAnaOf = cid => S.ana.filter(a => a.client_id === cid && a.statut !== "Brouillon").sort((a, b) => String(b.date_analyse).localeCompare(String(a.date_analyse)) || String(b.capture_le || "").localeCompare(String(a.capture_le || "")));
+const kfRcOf = yid => S.rc.filter(r => r.cycle_id === yid && r.statut !== "Rejeté").sort((a, b) => String(b.capture_le || "").localeCompare(String(a.capture_le || "")))[0] || null;
+const kfRcAll = yid => S.rc.filter(r => r.cycle_id === yid).sort((a, b) => String(b.capture_le || "").localeCompare(String(a.capture_le || "")));
+function kfPrev(y){
+  const c = clientOfCycle(y); if (!c) return null;
+  return cyclesOfClient(c.id).filter(z => z.id !== y.id && z.statut !== "Annulé" && z.statut !== "Prévu" && (String(z.date_debut) < String(y.date_debut) || (z.date_debut === y.date_debut && String(z.numero || "") < String(y.numero || ""))))
+    .sort((a, b) => String(b.date_debut).localeCompare(String(a.date_debut)) || String(b.numero || "").localeCompare(String(a.numero || "")))[0] || null;
+}
+function kfAudit(y){
+  const c = clientOfCycle(y), prev = kfPrev(y), steps = [];
+  if (!prev) {
+    const a = c ? kfAnaOf(c.id).filter(x => String(x.date_analyse) <= String(y.date_debut || today()))[0] || kfAnaOf(c.id)[0] : null;
+    steps.push({ k: "ana", l: L("Fich analiz", "Fiche d'analyse"), ok: !!a, note: a ? dmy(a.date_analyse) + " · " + kfDecL(a.decision) : L("Pa gen fich analiz", "Pas de fiche d'analyse"), x: a });
+    steps.push({ k: "val", l: L("Validasyon fich la", "Validation de la fiche"), ok: !!a && a.statut === "Validée" && a.decision !== "Refus", note: a ? kfStL(a.statut) : "", x: a });
+  } else {
+    const r = kfRcOf(prev.id);
+    steps.push({ k: "rc", l: L("Rapò kloti ", "Rapport de clôture ") + (prev.numero || ""), ok: !!r, note: r ? dmy(r.date_rapport) : L("Pa gen rapò kloti pou ", "Pas de rapport pour ") + (prev.numero || ""), x: r, prev });
+    steps.push({ k: "appr", l: L("Apwobasyon rapò a", "Approbation du rapport"), ok: !!r && r.statut === "Approuvé", note: r ? kfStL(r.statut) : "", x: r });
+  }
+  steps.push({ k: "deb", l: L("Deblokaj", "Déblocage"), ok: deblokeY(y), note: deblokeY(y) ? htg(y.fonds_decaisse) : L("Poko debloke", "Pas encore débloqué") });
+  const miss = steps.filter(s => !s.ok).length, sote = deblokeY(y) && steps.slice(0, -1).some(s => !s.ok);
+  return { y, c, prev, isNew: !prev, steps, miss, status: miss === 0 ? "ok" : sote ? "red" : "warn" };
+}
+function kfAvi(c, y){
+  // avi lè w ap kreye oswa debloke yon sik : etap ki manke yo
+  const ys = cyclesOfClient(c.id).filter(z => z.statut !== "Annulé" && z.statut !== "Prévu" && (!y || z.id !== y.id));
+  if (!ys.length) { const a = kfAnaOf(c.id)[0];
+    if (!a) return L("Pa gen fich analiz pou kliyan sa a. Ranpli l anvan premye deblokaj la.", "Pas de fiche d'analyse pour cette cliente. Remplissez-la avant le premier déblocage.");
+    if (a.statut !== "Validée") return L("Fich analiz la poko valide pa manager a (", "La fiche d'analyse n'est pas encore validée (") + kfStL(a.statut) + ").";
+    if (a.decision === "Refus") return L("Fich analiz la di « Refi ».", "La fiche d'analyse dit « Refus ».");
+    return ""; }
+  const prev = ys.sort((a, b) => String(b.date_debut).localeCompare(String(a.date_debut)))[0], r = kfRcOf(prev.id);
+  if (!r) return L("Pa gen rapò kloti pou sik anvan an (", "Pas de rapport de clôture pour le cycle précédent (") + (prev.numero || "") + ").";
+  if (r.statut !== "Approuvé") return L("Rapò kloti sik anvan an poko apwouve.", "Le rapport de clôture du cycle précédent n'est pas encore approuvé.");
+  return "";
+}
+function kfAviInsert(c){
+  const t = kfAvi(c); if (!t || !$("#sheetBody")) return;
+  const d = document.createElement("div"); d.className = "card"; d.setAttribute("data-notr", ""); d.style.cssText = "border-left:4px solid var(--warn);margin-bottom:8px";
+  d.innerHTML = '<b>⚠ ' + L("Konfòmite", "Conformité") + '</b><div class="sub">' + esc(t) + ' ' + L("Ou ka kontinye, men sik la ap parèt « non konfòm » nan odit la.", "Vous pouvez continuer, mais le cycle sera « non conforme » dans l'audit.") + '</div>';
+  const g = $("#sheetBody .grab"); if (g) g.after(d); else $("#sheetBody").prepend(d);
+}
+function kfChips(a){ return '<div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">' + a.steps.map((s, i) => '<span class="tag ' + (s.ok ? "ok" : a.status === "red" && i < a.steps.length - 1 ? "err" : "n") + '" title="' + esc(s.note) + '">' + (s.ok ? "✓ " : "✗ ") + (i + 1) + ". " + s.l + '</span>').join("") + '</div>'; }
+S.kf = { seg: "fe", ans: false, st: "*" };
+function kfSection(){
+  const mgr = isMgr(), fa = mgr ? S.filtreAgent : "", seg = S.kf.seg;
+  const ys = S.cycles.filter(y => !y._local && y.statut !== "Annulé" && y.statut !== "Prévu").filter(y => { const c = clientOfCycle(y); return c && (!fa || c.agent_id === fa); });
+  const od = ys.filter(y => S.kf.ans || String(y.date_debut) >= KF_DEBI).map(kfAudit);
+  const nOk = od.filter(a => a.status === "ok").length, nRed = od.filter(a => a.status === "red").length;
+  const pendA = S.ana.filter(a => a.statut === "Soumise" && (!fa || (clientById(a.client_id) || {}).agent_id === fa)), pendR = S.rc.filter(r => r.statut === "Rédigé" && (!fa || ((clientOfCycle(S.cycles.find(y => y.id === r.cycle_id) || {}) || {}).agent_id === fa)));
+  // pou fè : kliyan san sik ki pa gen fich ; sik fini san rapò
+  const san = S.clients.filter(c => !c._local && (!fa || c.agent_id === fa) && !cyclesOfClient(c.id).some(y => y.statut !== "Annulé" && y.statut !== "Prévu") && !kfAnaOf(c.id).length);
+  const finiSanRc = ys.filter(y => /^Terminé/.test(y.statut) && String(y.date_fin_reelle || y.date_limite || "") >= KF_DEBI && !kfRcOf(y.id));
+  const kk = (lbl, val, sub, cls, sg) => '<div data-kfs="' + sg + '" style="cursor:pointer' + (seg === sg ? ';outline:2px solid var(--brand)' : '') + '"><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + (sub || "") + '</small></div>';
+  let h = '<div class="rm"><div class="rm-k">' + kk(L("Pou fè", "À faire"), san.length + finiSanRc.length, L("fich analiz · rapò kloti", "fiches · rapports"), san.length + finiSanRc.length ? "ko" : "ok", "fe")
+    + kk(L("Pou valide", "À valider"), pendA.length + pendR.length, L("fich + rapò ap tann", "fiches + rapports en attente"), pendA.length + pendR.length ? "" : "ok", "val")
+    + kk(L("Konfòm", "Conformes"), od.length ? pc1(nOk / od.length) : "—", nOk + " / " + od.length + L(" sik", " cycles"), nOk === od.length ? "ok" : "", "odit")
+    + kk(L("Non konfòm", "Non conformes"), nRed, L("debloke ak etap ki manke", "débloqués avec étape manquante"), nRed ? "ko" : "ok", "odit") + '</div>'
+    + '<div class="sub" style="margin:-4px 0 8px">' + L("Nouvo kliyan : 1 fich analiz · 2 validasyon · 3 deblokaj. Renouvèlman : 1 rapò kloti sik anvan an · 2 apwobasyon · 3 deblokaj.", "Nouvelle cliente : 1 fiche d'analyse · 2 validation · 3 déblocage. Renouvellement : 1 rapport de clôture du cycle précédent · 2 approbation · 3 déblocage.") + '</div>';
+  const clRow = (c, sub, btn) => '<div class="card"><div class="row">' + avatar(c) + '<div class="grow"><div class="name">' + esc(c.prenom + " " + c.nom) + '</div><div class="sub">' + sub + '</div></div>' + (btn || '') + '</div></div>';
+  if (seg === "fe") {
+    h += '<h4>' + L("Fich analiz pou ranpli", "Fiches d'analyse à remplir") + ' (' + san.length + ')</h4>' + (san.length ? san.map(c => clRow(c, L("Poko gen sik", "Pas encore de cycle") + (mgr ? ' · ' + esc(nomAgent(c.agent_id) || "") : ''), '<button class="chip" type="button" data-kfana="' + c.id + '" style="margin:0">📝 ' + L("Ranpli", "Remplir") + '</button>')).join("") : '<div class="empty">' + L("Pa gen ✔", "Aucune ✔") + '</div>')
+      + '<h4>' + L("Rapò kloti pou ekri", "Rapports de clôture à rédiger") + ' (' + finiSanRc.length + ')</h4>' + (finiSanRc.length ? finiSanRc.map(y => { const c = clientOfCycle(y); return clRow(c, esc(y.numero || "") + ' · ' + esc(y.statut) + ' · ' + L("fini ", "fini le ") + dmy(y.date_fin_reelle || y.date_limite), '<button class="chip" type="button" data-kfrc="' + y.id + '" style="margin:0">📝 ' + L("Ekri", "Rédiger") + '</button>'); }).join("") : '<div class="empty">' + L("Pa gen ✔", "Aucun ✔") + '</div>');
+  } else if (seg === "val") {
+    h += '<h4>' + L("Fich analiz ap tann", "Fiches en attente") + ' (' + pendA.length + ')</h4>' + (pendA.length ? pendA.map(a => { const c = clientById(a.client_id) || { prenom: "", nom: "?" }; return clRow(c, dmy(a.date_analyse) + ' · ' + kfDecL(a.decision) + (a.montant_demande ? ' · ' + htg(a.montant_demande) : '') + ' · ' + esc(nomAgent(a.agent_id) || ""), '<button class="chip" type="button" data-kfav="' + a.id + '" style="margin:0">👁 ' + L("Wè", "Voir") + '</button>'); }).join("") : '<div class="empty">' + L("Pa gen ✔", "Aucune ✔") + '</div>')
+      + '<h4>' + L("Rapò kloti ap tann", "Rapports en attente") + ' (' + pendR.length + ')</h4>' + (pendR.length ? pendR.map(r => { const y = S.cycles.find(z => z.id === r.cycle_id) || {}, c = clientOfCycle(y) || { prenom: "", nom: "?" }; return clRow(c, esc(y.numero || "") + ' · ' + dmy(r.date_rapport) + ' · ' + esc(nomAgent(r.agent_id) || ""), '<button class="chip" type="button" data-kfrv="' + r.id + '" style="margin:0">👁 ' + L("Wè", "Voir") + '</button>'); }).join("") : '<div class="empty">' + L("Pa gen ✔", "Aucun ✔") + '</div>');
+  } else {
+    const st = S.kf.st, L2 = od.filter(a => st === "*" || a.status === st).sort((a, b) => ({ red: 0, warn: 1, ok: 2 }[a.status] - { red: 0, warn: 1, ok: 2 }[b.status]) || String(b.y.date_debut).localeCompare(String(a.y.date_debut)));
+    h += '<div class="chips" style="margin-bottom:6px">' + [["*", L("Tout", "Tous")], ["red", L("Non konfòm", "Non conformes")], ["warn", L("Enkonplè", "Incomplets")], ["ok", L("Konfòm", "Conformes")]].map(x => '<button type="button" class="chip' + (st === x[0] ? " sel" : "") + '" data-kfst="' + x[0] + '">' + x[1] + '</button>').join("")
+      + '<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="kfAns"' + (S.kf.ans ? " checked" : "") + '> ' + L("Ansyen sik yo tou", "Anciens cycles aussi") + '</label></div>'
+      + (!S.kf.ans ? '<div class="sub" style="margin-bottom:6px">' + L("Odit la konte sik ki kòmanse depi ", "L'audit compte les cycles démarrés depuis le ") + dmy(KF_DEBI) + L(" (lansman modil la). Sik ki te fèt anvan yo pa t gen fich ni rapò.", " (lancement du module). Les cycles antérieurs n'avaient ni fiche ni rapport.") + '</div>' : '')
+      + (L2.length ? L2.slice(0, 200).map(a => '<div class="card" data-cycle="' + a.y.id + '" style="border-left:4px solid var(--' + (a.status === "ok" ? "ok" : a.status === "red" ? "err" : "warn") + ')"><div class="row"><div class="grow"><div class="name">' + esc(a.c ? a.c.prenom + " " + a.c.nom : "") + ' · ' + esc(a.y.numero || "") + '</div><div class="sub">' + (a.isNew ? L("Nouvo kliyan", "Nouvelle cliente") : L("Renouvèlman", "Renouvellement")) + ' · ' + dmy(a.y.date_debut) + ' · ' + htg(a.y.fonds_debloques) + (mgr && a.c ? ' · ' + esc(nomAgent(a.c.agent_id) || "") : '') + '</div></div><span class="tag ' + (a.status === "ok" ? "ok" : a.status === "red" ? "err" : "warn") + '">' + (a.status === "ok" ? L("Konfòm", "Conforme") : a.status === "red" ? L("Non konfòm", "Non conforme") : L("Enkonplè", "Incomplet")) + '</span></div>' + kfChips(a) + '</div>').join("")
+        : '<div class="empty">' + L("Pa gen sik nan filtè sa a.", "Aucun cycle dans ce filtre.") + '</div>');
+  }
+  return h + '</div>';
+}
+function wireKf(m){
+  m.querySelectorAll("[data-kfs]").forEach(b => b.onclick = () => { S.kf.seg = b.dataset.kfs; render(); });
+  m.querySelectorAll("[data-kfst]").forEach(b => b.onclick = () => { S.kf.st = b.dataset.kfst; render(); });
+  const an = m.querySelector("#kfAns"); if (an) an.onchange = () => { S.kf.ans = an.checked; render(); };
+  m.querySelectorAll("[data-kfana]").forEach(b => b.onclick = e => { e.stopPropagation(); const c = clientById(b.dataset.kfana); if (c) openAnaForm(c); });
+  m.querySelectorAll("[data-kfrc]").forEach(b => b.onclick = e => { e.stopPropagation(); const y = S.cycles.find(z => z.id === b.dataset.kfrc); if (y) openRcForm(y); });
+  m.querySelectorAll("[data-kfav]").forEach(b => b.onclick = e => { e.stopPropagation(); const a = S.ana.find(z => z.id === b.dataset.kfav); if (a) openAnaView(a); });
+  m.querySelectorAll("[data-kfrv]").forEach(b => b.onclick = e => { e.stopPropagation(); const r = S.rc.find(z => z.id === b.dataset.kfrv); if (r) openRcView(r); });
+}
+const kfChk = (name, opts, lab) => opts.map(o => '<label class="sub" style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="' + name + '" value="' + esc(o) + '"> ' + esc(lab ? lab(o) : o) + '</label>').join("");
+const kfTA = (id, lbl) => '<label class="sub" for="' + id + '" style="display:block;margin-top:8px;font-weight:700">' + lbl + '</label><textarea id="' + id + '" rows="2" style="width:100%;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit"></textarea>';
+function openAnaForm(c){
+  sheet('<div data-notr><div class="name" style="font-size:18px">📝 ' + L("Fich analiz kredi", "Fiche d'analyse crédit") + '</div><div class="sub">' + esc(c.prenom + " " + c.nom) + (c.activite ? ' · ' + esc(c.activite) : '') + '</div>'
+    + '<h3>' + L("Epay", "Épargne") + '</h3>' + fSel("faSol", L("Li nan lòt sol oswa gwoup ?", "Dans une autre sol ou groupe ?"), [["", "—"], ["Wi", L("Wi", "Oui")], ["Non", L("Non", "Non")], ["Kache", L("Kliyan an ap kache enfo", "La cliente cache des infos")]]) + fIn("faNbs", L("Nan konbyen", "Combien"), "number", "", ' min="0" step="1"')
+    + '<h3>' + L("Aktivite a", "L'activité") + '</h3>' + kfTA("faAct", L("Kisa li fè kòm aktivite ?", "Quelle est son activité ?")) + kfTA("faFrq", L("Chak kilè li fè biznis la ?", "À quelle fréquence ?")) + kfTA("faLieu", L("Kote l ap vann : fiks ? byen pozisyone ? estab ?", "Où vend-elle : fixe ? bien placé ? stable ?"))
+    + kfTA("faAnc", L("Depi kilè l ap fè biznis sa ?", "Depuis quand ?")) + kfTA("faPb", L("Kisa ki ka fè l pa ka remèt kòb la ?", "Qu'est-ce qui pourrait l'empêcher de rembourser ?")) + kfTA("faFb", L("Fidbak sou mache a", "Retour du marché"))
+    + '<h3>' + L("Risk ak garanti", "Risques et garanties") + '</h3><div class="sub" style="font-weight:700">' + L("Dokiman ki disponib", "Documents disponibles") + '</div>' + kfChk("faDoc", KF_DOCS) + '<div class="sub" style="font-weight:700;margin-top:6px">' + L("Risk", "Risques") + '</div>' + kfChk("faRisk", KF_RISK)
+    + '<h3>' + L("Konklizyon", "Conclusion") + '</h3>' + kfTA("faAvis", L("Globalman, kisa w panse sou demann sa ?", "Globalement, que pensez-vous de la demande ?")) + kfTA("faKap", L("Èske l gen ase aktivite pou peye frè a chak jou epi remèt kapital la ?", "A-t-elle assez d'activité pour payer les frais et rendre le capital ?"))
+    + fSel("faDec", L("Rekòmandasyon ou", "Votre recommandation"), [["", "—"]].concat(KF_DEC.map(d => [d, kfDecL(d)]))) + kfTA("faCond", L("Kondisyon (si genyen)", "Conditions (le cas échéant)"))
+    + fIn("faMt", L("Konbyen kòb kliyan an mande (HTG)", "Montant demandé (HTG)"), "number", "", ' inputmode="numeric" min="0" step="500"') + fIn("faDt", L("Kilè li swete kòmanse", "Début souhaité"), "date", today())
+    + '<button class="btn cta" id="faOk" type="button">' + L("Soumèt fich la", "Soumettre la fiche") + '</button><button class="btn ghost" id="faNo" type="button">' + L("Anile", "Annuler") + '</button></div>', true);
+  $("#faNo").onclick = () => openClient(c.id);
+  $("#faOk").onclick = async () => {
+    const dec = $("#faDec").value, chk = n => [...document.querySelectorAll('input[name="' + n + '"]:checked')].map(x => x.value), v = id => $("#" + id).value.trim();
+    if (!dec) return toast(L("Chwazi rekòmandasyon ou.", "Choisissez votre recommandation."), true);
+    if (v("faAct").length < 3 || v("faAvis").length < 3) return toast(L("Ranpli omwen aktivite a ak sa w panse sou demann lan.", "Remplissez au moins l'activité et votre avis."), true);
+    const o = { id: crypto.randomUUID(), client_id: c.id, agent_id: S.moi.user_id, date_analyse: today(), statut: "Soumise", montant_demande: Math.round(Number(v("faMt") || 0)) || null, decision: dec, conditions: v("faCond") || null,
+      reponses: { sol: v("faSol"), nb_sol: v("faNbs"), activite: v("faAct"), frequence: v("faFrq"), lieu: v("faLieu"), anciennete: v("faAnc"), probleme: v("faPb"), feedback: v("faFb"), documents: chk("faDoc"), risques: chk("faRisk"), avis: v("faAvis"), capacite: v("faKap"), debut_souhaite: v("faDt") } };
+    await enqueue("analyse", o, L("Fich analiz · ", "Fiche d'analyse · ") + c.prenom + " " + c.nom);
+    S.ana.unshift({ ...o, _local: true, capture_le: new Date().toISOString() }); save("ana");
+    toast(L("Fich la soumèt ✔ Manager a ap valide l.", "Fiche soumise ✔ Le manager va la valider.")); openClient(c.id);
+  };
+}
+function openAnaView(a){
+  const c = clientById(a.client_id) || { prenom: "", nom: "" }, r = a.reponses || {}, ln = (l, v) => v ? '<div>' + l + '</div><div>' + esc(Array.isArray(v) ? v.join(", ") : v) + '</div>' : '';
+  const canDec = isMgr() && a.statut === "Soumise" && !a._local;
+  sheet('<div data-notr><div class="row"><div class="grow"><div class="name" style="font-size:18px">' + L("Fich analiz kredi", "Fiche d'analyse crédit") + '</div><div class="sub">' + esc(c.prenom + " " + c.nom) + ' · ' + dmy(a.date_analyse) + ' · ' + esc(nomAgent(a.agent_id) || "") + '</div></div><span class="tag ' + kfTagC(a.statut) + '">' + kfStL(a.statut) + '</span></div>'
+    + '<div class="card"><div class="kv">' + ln(L("Sol / gwoup", "Sol / groupe"), r.sol + (r.nb_sol ? " (" + r.nb_sol + ")" : "")) + ln(L("Aktivite", "Activité"), r.activite) + ln(L("Frekans", "Fréquence"), r.frequence) + ln(L("Kote", "Lieu"), r.lieu) + ln(L("Depi kilè", "Ancienneté"), r.anciennete)
+    + ln(L("Sa k ka anpeche l peye", "Risque de non-paiement"), r.probleme) + ln(L("Fidbak mache", "Retour du marché"), r.feedback) + ln(L("Dokiman", "Documents"), r.documents) + ln(L("Risk", "Risques"), r.risques)
+    + ln(L("Avi ajan an", "Avis de l'agent"), r.avis) + ln(L("Kapasite peye", "Capacité de paiement"), r.capacite) + ln(L("Rekòmandasyon", "Recommandation"), kfDecL(a.decision)) + ln(L("Kondisyon", "Conditions"), a.conditions)
+    + ln(L("Montan mande", "Montant demandé"), a.montant_demande ? htg(a.montant_demande) : "") + ln(L("Kòmanse", "Début souhaité"), r.debut_souhaite ? dmy(r.debut_souhaite) : "") + ln(L("Rezon desizyon", "Motif de la décision"), r.motif_decision) + '</div></div>'
+    + (canDec ? fIn("avCond", L("Kondisyon manager a (fakiltatif)", "Conditions du manager (facultatif)"), "text", "") + '<div class="btns"><button class="btn" id="avOk" type="button">✔ ' + L("Valide", "Valider") + '</button><button class="btn ghost" id="avNo" type="button" style="color:var(--err)">✖ ' + L("Refize", "Refuser") + '</button></div>' : '')
+    + '<button class="btn ghost" type="button" onclick="window.print()">🖨️ ' + L("Enprime", "Imprimer") + '</button></div>', true);
+  const go = async ok => { let mot = null; if (!ok) { mot = await ask({ icon: "warn", tone: "danger", title: L("Refize fich la ?", "Refuser la fiche ?"), msg: L("Bay rezon an.", "Indiquez le motif."), input: { type: "text", value: "" }, ok: L("Refize", "Refuser") }); if (mot === null || mot === undefined) return; if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true); }
+    try { await rpc("debloke_analyse_decider", { p_id: a.id, p_ok: ok, p_conditions: ($("#avCond") || {}).value || null, p_motif: mot }); toast(ok ? L("Fich la valide ✔", "Fiche validée ✔") : L("Fich la refize", "Fiche refusée")); await pull(); closeSheet(); render(); } catch (e) { toast(e.message || String(e), true); } };
+  const ok = $("#avOk"); if (ok) ok.onclick = () => go(true);
+  const no = $("#avNo"); if (no) no.onclick = () => go(false);
+}
+function openRcForm(y){
+  const c = clientOfCycle(y);
+  sheet('<div data-notr><div class="name" style="font-size:18px">📝 ' + L("Rapò kloti", "Rapport de clôture") + '</div><div class="sub">' + esc(c ? c.prenom + " " + c.nom : "") + ' · ' + esc(y.numero || "") + ' · ' + esc(y.statut) + '</div>'
+    + '<div class="card"><div class="kv"><div>' + L("Frè peye / dwe", "Frais payés / dus") + '</div><div>' + htg(y.frais_payes) + ' / ' + htg(y.frais_dus) + '</div><div>' + L("Kapital remèt", "Capital rendu") + '</div><div>' + htg(y.fonds_restitue) + ' / ' + htg(y.fonds_debloques) + '</div></div><div class="sub">' + L("Chif sa yo antre otomatikman nan rapò a.", "Ces chiffres sont repris automatiquement dans le rapport.") + '</div></div>'
+    + kfTA("rcRes", L("Rezime : kijan sik la te pase, reta, pwoblèm, konpòtman kliyan an, rekòmandasyon pou pwochen sik la", "Résumé : déroulement, retards, problèmes, comportement, recommandation pour le prochain cycle"))
+    + '<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rcLiv"> ' + L("Livrè kliyan an ajou + atestasyon ranbousman konplè", "Livret à jour + attestation de remboursement complet") + '</label>'
+    + '<button class="btn cta" id="rcOk" type="button">' + L("Soumèt rapò a", "Soumettre le rapport") + '</button><button class="btn ghost" id="rcNo" type="button">' + L("Anile", "Annuler") + '</button></div>', true);
+  $("#rcNo").onclick = () => openCycle(y.id);
+  $("#rcOk").onclick = async () => {
+    const res = $("#rcRes").value.trim(); if (res.length < 10) return toast(L("Ekri yon rezime (omwen 10 karaktè).", "Écrivez un résumé (10 caractères minimum)."), true);
+    const o = { id: crypto.randomUUID(), cycle_id: y.id, agent_id: S.moi.user_id, date_rapport: today(), resume: res, livret_ok: $("#rcLiv").checked };
+    await enqueue("rc", o, L("Rapò kloti · ", "Rapport de clôture · ") + (y.numero || ""));
+    S.rc.unshift({ ...o, statut: "Rédigé", _local: true, capture_le: new Date().toISOString() }); save("rc");
+    toast(L("Rapò a soumèt ✔", "Rapport soumis ✔")); openCycle(y.id);
+  };
+}
+function openRcView(r){
+  const y = S.cycles.find(z => z.id === r.cycle_id) || {}, c = clientOfCycle(y), canDec = isMgr() && r.statut === "Rédigé" && !r._local;
+  sheet('<div data-notr><div class="row"><div class="grow"><div class="name" style="font-size:18px">' + L("Rapò kloti", "Rapport de clôture") + '</div><div class="sub">' + esc(c ? c.prenom + " " + c.nom : "") + ' · ' + esc(y.numero || "") + ' · ' + dmy(r.date_rapport) + ' · ' + esc(nomAgent(r.agent_id) || "") + '</div></div><span class="tag ' + kfTagC(r.statut) + '">' + kfStL(r.statut) + '</span></div>'
+    + '<div class="card"><div class="kv"><div>' + L("Frè peye / dwe", "Frais payés / dus") + '</div><div>' + (r.frais_payes != null ? htg(r.frais_payes) + ' / ' + htg(r.frais_prevus) : "—") + '</div><div>' + L("Kapital remèt", "Capital rendu") + '</div><div>' + (r.capital_restitue != null ? htg(r.capital_restitue) : "—") + (+r.capital_reste > 0 ? ' · ' + L("rete ", "reste ") + htg(r.capital_reste) : '') + '</div>'
+    + '<div>' + L("Jou reta", "Jours de retard") + '</div><div>' + (r.jours_retard != null ? r.jours_retard : "—") + '</div><div>' + L("Livrè + atestasyon", "Livret + attestation") + '</div><div>' + (r.livret_ok ? "✔" : "—") + '</div>' + (r.motif ? '<div>' + L("Rezon", "Motif") + '</div><div>' + esc(r.motif) + '</div>' : '') + '</div>'
+    + '<div style="white-space:pre-wrap;margin-top:8px">' + esc(r.resume) + '</div></div>'
+    + (canDec ? '<div class="btns"><button class="btn" id="rvOk" type="button">✔ ' + L("Apwouve", "Approuver") + '</button><button class="btn ghost" id="rvNo" type="button" style="color:var(--err)">✖ ' + L("Rejte", "Rejeter") + '</button></div>' : '') + '</div>', true);
+  const go = async ok => { let mot = null; if (!ok) { mot = await ask({ icon: "warn", tone: "danger", title: L("Rejte rapò a ?", "Rejeter le rapport ?"), msg: L("Bay rezon an. Ajan an ap ka ekri yon lòt.", "Indiquez le motif. L'agent pourra en rédiger un autre."), input: { type: "text", value: "" }, ok: L("Rejte", "Rejeter") }); if (mot === null || mot === undefined) return; if (String(mot).trim().length < 3) return toast(L("Bay rezon an.", "Indiquez le motif."), true); }
+    try { await rpc("debloke_rc_decider", { p_id: r.id, p_ok: ok, p_motif: mot }); toast(ok ? L("Rapò a apwouve ✔", "Rapport approuvé ✔") : L("Rapò a rejte", "Rapport rejeté")); await pull(); closeSheet(); render(); } catch (e) { toast(e.message || String(e), true); } };
+  const ok = $("#rvOk"); if (ok) ok.onclick = () => go(true);
+  const no = $("#rvNo"); if (no) no.onclick = () => go(false);
+}
+
+function kfClientHtml(c){
+  if (isKes() || c._local) return '';
+  const as = S.ana.filter(a => a.client_id === c.id), ekri = S.moi && ["agent", "manager", "responsable", "admin"].includes(S.moi.role);
+  return '<div data-notr><h3>' + L("Fich analiz", "Fiches d'analyse") + '</h3>' + (as.length ? as.map(a => '<div class="card" data-kfav="' + a.id + '" style="cursor:pointer"><div class="row"><span class="grow">' + dmy(a.date_analyse) + ' · ' + kfDecL(a.decision) + (a.montant_demande ? ' · ' + htg(a.montant_demande) : '') + (a._local ? ' · <b>' + L("ap tann", "en attente") + '</b>' : '') + '</span><span class="tag ' + kfTagC(a.statut) + '">' + kfStL(a.statut) + '</span></div></div>').join("") : '<div class="sub">' + L("Pa gen fich analiz.", "Pas de fiche d'analyse.") + '</div>')
+    + (ekri ? '<button class="btn ghost" type="button" data-kfana="' + c.id + '">📝 ' + L("Ranpli yon fich analiz", "Remplir une fiche d'analyse") + '</button>' : '') + '</div>';
 }
 
 /* ---------- KÈS PRÈ JOUNALYE (biwo) ---------- */
@@ -1633,7 +1813,7 @@ function evRing(s){
 function renderEval(m){
   S.ev = S.ev || { seg: "kli", f: "", q: "" };
   const mgr = isMgr() || (S.moi && S.moi.role === "analyste"), fa = isMgr() ? S.filtreAgent : "";
-  const segs = [["kli", L("Kliyan", "Clientes")], ["sko", L("Score kredi", "Score crédit")], ["ren", L("Renouvèlman", "Renouvellement")], ["glo", L("Rezime", "Synthèse")]];
+  const segs = [["kli", L("Kliyan", "Clientes")], ["sko", L("Score kredi", "Score crédit")], ["kf", L("Konfòmite", "Conformité")], ["ren", L("Renouvèlman", "Renouvellement")], ["glo", L("Rezime", "Synthèse")]];
   const kk = (lbl, val, sub, cls, f) => '<div' + (f !== undefined ? ' data-evf="' + f + '" style="cursor:pointer' + (S.ev.f === f && f ? ';outline:2px solid var(--brand)' : '') + '"' : '') + '><span>' + lbl + '</span><b class="' + (cls || "") + '">' + val + '</b><small>' + (sub || "") + '</small></div>';
   const tel = c => c.telephone ? '<a class="tag info" style="text-decoration:none" href="tel:' + esc(String(c.telephone).replace(/[^0-9+]/g, "")) + '" data-stop>📞 ' + esc(c.telephone) + '</a>' : '';
   const all = S.clients.filter(c => !c._local && (!fa || c.agent_id === fa)).map(evClient);
@@ -1657,6 +1837,7 @@ function renderEval(m){
           + '<b style="font-size:22px;color:var(--' + l.v + ')">' + e.score + '</b></div></div>'; }).join("") : '<div class="empty">' + L("Okenn kliyan.", "Aucune cliente.") + '</div>')
       + (sans ? '<div class="nt">' + sans + L(" kliyan poko gen sik debloke : yo poko ka evalye.", " clientes sans cycle débloqué : pas encore évaluables.") + '</div>' : '') + '</div>';
   } else if (sg === "sko") { h += skSection();
+  } else if (sg === "kf") { h += kfSection();
   } else if (sg === "ren") {
     const T = evTo(fa), R = evRenouv(fa), bon = R.filter(x => x.reco.c !== "r"), non = R.filter(x => x.reco.c === "r");
     const it = x => '<div class="card" data-client="' + x.c.id + '"><div class="row">' + avatar(x.c) + '<div class="grow"><div class="name">' + esc(x.c.prenom + " " + x.c.nom) + '</div><div class="sub">'
@@ -1694,6 +1875,7 @@ function renderEval(m){
   }
   m.innerHTML = h + '</div>';
   m.querySelectorAll("[data-evseg]").forEach(b => b.onclick = () => { S.ev.seg = b.dataset.evseg; render(); });
+  wireKf(m);
   m.querySelectorAll("[data-skb]").forEach(b => b.onclick = () => { S.sk.seg = S.sk.seg === b.dataset.skb ? "*" : b.dataset.skb; render(); });
   m.querySelectorAll("[data-skid]").forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.skid; S.sk.open[id] = !S.sk.open[id]; render(); });
   const skq = $("#skQ"); if (skq) skq.oninput = () => { S.sk.q = skq.value; const p = skq.selectionStart; render(); const n2 = $("#skQ"); if (n2) { n2.focus(); n2.setSelectionRange(p, p); } };
@@ -2448,7 +2630,8 @@ function openClient(id){
       : '<div class="sub">Pa gen kont.</div><button class="btn" id="cOpen" type="button">Ouvri yon kont Debloke</button>')
     + (kActif && !ys.some(isOpen) ? '<button class="btn" id="cCyc" type="button">➕ Nouvo cycle</button>' : '')
     + '<h3>Cycle</h3>' + (ys.length ? ys.map(cycleCard).join("") : '<div class="sub">Pa gen cycle.</div>')
-    + skClientHtml(c) + svClientHtml(c, kActif));
+    + skClientHtml(c) + kfClientHtml(c) + svClientHtml(c, kActif));
+  wireKf($("#sheetBody"));
   if (!S.sk.d && S.online) skLoad().then(() => { if (S.sk.d && $("#sheetBody") && !$("#sheet").classList.contains("hidden") && !document.querySelector("#sheetBody [data-skc]")) { const d = document.createElement("div"); d.setAttribute("data-skc", ""); d.innerHTML = skClientHtml(c); $("#sheetBody").appendChild(d); } });
   wireSevis($("#sheetBody"));
   const ph = $("#cPh"); if (ph) ph.onchange = () => { const f = ph.files && ph.files[0]; if (f) setClientPhoto(c, f); };
@@ -2510,6 +2693,10 @@ function openCycle(id){
   document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => openOp(y, b.dataset.op));
   const o = $("#yOff"); if (o) o.onclick = () => openOff(y);
   const sw = $("#ySw"); if (sw) sw.onclick = () => openSwivi(y);
+  if (y.statut !== "Prévu" && y.statut !== "Annulé" && !y._local) { const d2 = document.createElement("div"); d2.setAttribute("data-notr", ""); const A = kfAudit(y), rcs = kfRcAll(y.id), fini = /^Terminé|Incident/.test(y.statut);
+    d2.innerHTML = '<h3>' + L("Konfòmite", "Conformité") + '</h3>' + kfChips(A) + (rcs.length ? rcs.map(r => '<div class="card" data-kfrv="' + r.id + '" style="cursor:pointer;margin-top:6px"><div class="row"><span class="grow">' + L("Rapò kloti · ", "Rapport de clôture · ") + dmy(r.date_rapport) + '</span><span class="tag ' + kfTagC(r.statut) + '">' + kfStL(r.statut) + '</span></div></div>').join("") : '')
+      + (fini && !kfRcOf(y.id) && S.moi && ["agent", "manager", "responsable", "admin"].includes(S.moi.role) ? '<button class="btn ghost" type="button" data-kfrc="' + y.id + '">📝 ' + L("Ekri rapò kloti a", "Rédiger le rapport de clôture") + '</button>' : '');
+    $("#sheetBody").appendChild(d2); wireKf(d2); }
   const hs = swOf(y.id); if (hs.length) { const d = document.createElement("div"); d.setAttribute("data-notr", ""); d.innerHTML = '<h3>' + L("Kontak swivi", "Contacts de suivi") + ' (' + hs.length + ')</h3>' + swHist(hs, 6); $("#sheetBody").appendChild(d); }
   const cl = $("#yClose"); if (cl) cl.onclick = () => closeCycle(y);
   const ed = $("#yEdit"); if (ed) ed.onclick = () => openCycleEdit(y);
@@ -2592,6 +2779,7 @@ async function closeCycle(y){
 
 /* ---------- Nouvo cycle (ajan an kreye l sou teren) ---------- */
 function openNewCycle(c, k, opts = {}){
+  setTimeout(() => kfAviInsert(c), 0);
   const fr = S.baremes.length ? S.baremes : CFG.frais;
   const lim = k && k.limite_autorisee ? Number(k.limite_autorisee) : null;
   // Ranpli otomatik apati dènye cycle kont lan (kliyan an ka renouvle menm kondisyon yo)
