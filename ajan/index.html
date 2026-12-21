@@ -6,7 +6,7 @@
 <title>DEBLOKE Ajan</title>
 <meta name="theme-color" content="#F3F4F6">
 <script>(function(){var t="kle";try{t=localStorage.getItem("dbk_theme")||"kle"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c={kle:"#F3F4F6",nwit:"#0D0F14",mache:"#22307A"}[t];if(c)document.querySelector('meta[name=theme-color]').setAttribute("content",c)})();</script>
-<script src="i18n.js?v=5.11"></script>
+<script src="i18n.js?v=5.12"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -314,7 +314,7 @@ nav button{min-width:0}nav button>span:last-child,nav button{white-space:nowrap;
   header{padding-left:24px;padding-right:24px}
   main{max-width:1240px;margin:0 0 0 244px;padding:24px 32px 40px}
   main[data-page=jodi],main[data-page=kliyan],#tBody{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-  nav{top:92px;left:16px;right:auto;bottom:16px;width:212px;max-width:none;margin:0;flex-direction:column;justify-content:flex-start;gap:4px;padding:10px;border-radius:22px}
+  nav{top:92px;left:16px;right:auto;bottom:16px;width:212px;max-width:none;margin:0;flex-direction:column;justify-content:flex-start;gap:4px;padding:10px;border-radius:22px}nav{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}nav>button{flex:none}
   :root[data-theme="nwit"] nav{top:92px;left:16px;bottom:16px;border-radius:22px;border:1px solid #1E232D;padding:10px}
   nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:14px;border-radius:14px;text-align:left}
   nav button .i svg{width:20px;height:20px}
@@ -546,7 +546,7 @@ window.__spT0=Date.now();setTimeout(function(){var e=document.getElementById("sp
 <script>
 "use strict";
 /* ================= KONFIGIRASYON ================= */
-const APP_VERSION = "5.11 · 21/12/2026";
+const APP_VERSION = "5.12 · 21/12/2026";
 // Menm kòd la pou 2 anviwònman : /app/ = PWODIKSYON, tout lòt chemen (/ajan/) = BAZ TÈS (fòmasyon)
 const ENV = /\/app(\/|$)/.test(location.pathname) ? "prod" : "tes";
 const CFG = {
