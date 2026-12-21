@@ -82,6 +82,14 @@
     [/ pa jou\b/g, " par jour"]
   ];
   var FR = [
+    ["Finans", "Finances"],
+    ["Se responsable oswa admin sèlman ki ka anrejistre depans.", "Seul un responsable ou un admin peut enregistrer des dépenses."],
+    ["Se responsable oswa admin sèlman ki ka anrejistre kapital.", "Seul un responsable ou un admin peut enregistrer du capital."],
+    ["Se responsable oswa admin sèlman ki ka anile.", "Seul un responsable ou un admin peut annuler."],
+    ["Se responsable oswa admin sèlman ki ka chanje anvlòp yon ajan.", "Seul un responsable ou un admin peut modifier l'enveloppe d'un agent."],
+    ["Liy sa a pa jwenn oswa li deja anile.", "Ligne introuvable ou déjà annulée."],
+    ["Dat la pa bon.", "Date invalide."],
+    ["Bay rezon an.", "Indiquez le motif."],
     ["Se manager, responsable oswa admin sèlman ki ka modifye yon cycle.", "Seul un manager, un responsable ou un admin peut modifier un cycle."],
     ["Se admin sèlman ki ka chanje frè a oswa montan an.", "Seul un admin peut modifier les frais ou le montant."],
     ["Kantite jou a dwe ant 1 ak 31.", "Le nombre de jours doit être entre 1 et 31."],
